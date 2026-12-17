@@ -10,30 +10,19 @@ type Props = {
   count: number; 
   size: number; 
   exit: () => void;
-  route?: Route; // Allow passing a specific route to replay
-  previousBest?: Route; // Allow showing previous best route
-  newBest?: Route; // Allow showing new best route
+  comparison?: readonly [previous: Route, current: Route];
   onPracticeStart?: (routePrefix: Route) => void; // Callback when practice mode starts
   inPractice?: boolean; // Flag to indicate if we're in practice mode
   practiceRoute?: Route; // Current practice route being played
   onPracticeEnd?: (route: Route) => void; // Callback when practice ends
 };
 
-export function Replay({ map, count, size, exit, route, previousBest, newBest, onPracticeStart, inPractice = false, practiceRoute, onPracticeEnd }: Props) {
+export function Replay({ map, count, size, exit, comparison, onPracticeStart, inPractice = false, practiceRoute, onPracticeEnd }: Props) {
   const [example, setExample] = useState(0);
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
   
-  // Determine which route to show based on the props
-  let selectedRoute = route;
-  if (previousBest && !selectedRoute) {
-    selectedRoute = previousBest;
-  } else if (newBest && !selectedRoute) {
-    selectedRoute = newBest;
-  }
-  
-  const routeToUse = selectedRoute || map.examples[0];
-  
+  const routeToUse = comparison ? comparison[example] : map.examples[example];
   // If we're in practice mode, use the practice route instead
   const currentRoute = inPractice && practiceRoute ? practiceRoute : routeToUse;
   
@@ -68,7 +57,7 @@ export function Replay({ map, count, size, exit, route, previousBest, newBest, o
   const shown = currentRoute.slice(0, step + 1);
   const status = inspect(map, shown)!;
   const full = Math.max(size, 58 + 62 * (map.columns - 1));
-  const multiple = map.examples.length > 1;
+  const multiple = !comparison && map.examples.length > 1;
   
   // If we're in practice mode, show different UI
   if (inPractice) {
@@ -104,12 +93,21 @@ export function Replay({ map, count, size, exit, route, previousBest, newBest, o
   
   return (
     <>
-      <Text style={styles.title}>{multiple ? 'One of the shortest routes' : 'Shortest route'}</Text>
+      {comparison ? (
+        <>
+          <Text style={styles.title}>{example === 0 ? 'Previous Best' : 'New Best'}</Text>
+          <Text style={styles.text}>
+            {currentRoute.length - 1} streets · {comparison[0].length - comparison[1].length} saved
+          </Text>
+        </>
+      ) : (
+        <>
+          <Text style={styles.title}>{multiple ? 'One of the shortest routes' : 'Shortest route'}</Text>
+          <Text style={styles.text}>You: {count} streets · Shortest: {map.shortest}</Text>
+        </>
+      )}
       <Text style={styles.text}>
-        You: {count} streets · Shortest: {map.shortest}
-      </Text>
-      <Text style={styles.text}>
-        Step {step} / {map.shortest} · {status.delivered.length} / {map.houses.length} delivered
+        Step {step} / {currentRoute.length - 1} · {status.delivered.length} / {map.houses.length} delivered
       </Text>
       <View style={{ width: size, height: size, alignSelf: 'center' }} pointerEvents="none">
         <View
@@ -135,7 +133,11 @@ export function Replay({ map, count, size, exit, route, previousBest, newBest, o
       {multiple && (
         <Action label="Another Best Route" action={() => restart((example + 1) % map.examples.length)} />
       )}
-      <Action label="Try a Different Turn" action={startPractice} />
+      {comparison ? (
+        <Action label={example === 0 ? 'New Best' : 'Previous Best'} action={() => restart(1 - example)} />
+      ) : (
+        <Action label="Try a Different Turn" action={startPractice} />
+      )}
     </>
   );
 }

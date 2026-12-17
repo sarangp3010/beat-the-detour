@@ -48,6 +48,10 @@ The local daily save uses its own AsyncStorage key and records sessions by date,
 
 ## Progress and replay
 
+Campaign saves the route with each new personal best. Equal or slower finishes keep the original route. On an improvement, **Compare Routes** opens your previous best. Select **New Best** or **Previous Best** to restart playback on that route. **Exit Replay** returns to results. **Show Best Route** always uses a verified shortest solution.
+
+Older scores without a valid matching route still show the streets saved. Comparison becomes available when both routes are available for the same board revision.
+
 The app keeps one draft per level locally. Relaunch or use Levels → Continue to resume the latest unfinished route. Levels marked Resume reopen their own saved attempts. Undo removes the last move, including its delivery, pickup or bridge change. Reset clears only the current attempt. Only submitting a complete route updates a best.
 
 The game saves the submission before the van follows your own route. Skip goes straight to results, as does Reduce Motion. Try Again starts a fresh attempt. Show Best Route reveals an example only on request. Pause, exit or switch examples where available.

@@ -34,7 +34,6 @@ function Game({ initial }: { initial: Session }) {
   const large = Math.min(width - 32, 420) / fontScale < 300;
   const [drawing, setDrawing] = useState(false);
   const [panning, setPanning] = useState(false);
-  const [compareMode, setCompareMode] = useState<'previous' | 'new' | null>(null); // null = no comparison, 'previous' or 'new'
   const finish = useSavedFinish(key, encode(state));
   const next = continueIndex(state);
   const map = boards[index];
@@ -85,7 +84,7 @@ function Game({ initial }: { initial: Session }) {
       <View style={[s.page, { gap: compact ? 5 : 12 }]}>
         <View style={[s.row, large && { flexWrap: 'wrap', justifyContent: 'space-between' }]}>
           {!large && <Text style={[s.kicker, { flex: 1 }]}>CAMPAIGN</Text>}
-          {screen !== 'replay' && (
+          {screen !== 'replay' && screen !== 'compare' && (
             <Button
               label="Daily Detour"
               onPress={() => {
@@ -135,14 +134,20 @@ function Game({ initial }: { initial: Session }) {
               setDrawing={setDrawing}
             />
           </>
+        ) : screen === 'compare' && state.improvement?.route ? (
+          <Replay
+            map={map}
+            count={count}
+            size={size}
+            exit={() => send('exit')}
+            comparison={[state.improvement.route, route]}
+          />
         ) : screen === 'replay' ? (
           <Replay 
             map={map} 
             count={count} 
             size={size} 
             exit={() => send('exit')} 
-            route={state.bestRoute}
-            previousBest={state.bestRoute}
             inPractice={inPractice}
             practiceRoute={practiceRoute}
             onPracticeStart={startPractice}
@@ -178,32 +183,17 @@ function Game({ initial }: { initial: Session }) {
               <Metric inline={large} name="Shortest" value={map.shortest} />
             </View>
             {state.campaign && <Text style={s.body}>Test run · Not saved</Text>}
-            {/* Comparison functionality */}
-            {state.bestRoute && best[index] !== undefined && best[index] !== null && best[index] < count ? (
-              <Text style={[s.body, { textAlign: 'center' }]}>
-                New best: {count} streets. You saved {count - best[index]}.
-              </Text>
-            ) : null}
-            {best[index] !== undefined && state.bestRoute && !state.campaign ? (
-              <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-                <Button
-                  label="Compare Routes"
-                  onPress={() => setCompareMode('previous')}
-                />
+            {state.improvement && (
+              <View style={[s.card, { gap: 8 }]}>
+                <Text style={s.kicker}>NEW PERSONAL BEST</Text>
+                <Text style={s.bold}>
+                  {state.improvement.previous} → {count} streets · You saved {state.improvement.previous - count} streets!
+                </Text>
+                {state.improvement.route && (
+                  <Button label="Compare Routes" onPress={() => send('compare')} />
+                )}
               </View>
-            ) : null}
-            {compareMode ? (
-              <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-                <Button
-                  label={compareMode === 'previous' ? 'Previous Best' : 'New Best'}
-                  onPress={() => setCompareMode(compareMode === 'previous' ? 'new' : 'previous')}
-                />
-                <Button
-                  label="Exit Comparison"
-                  onPress={() => setCompareMode(null)}
-                />
-              </View>
-            ) : null}
+            )}
             <Button
               primary
               label={last ? 'Choose Level' : 'Next Level'}

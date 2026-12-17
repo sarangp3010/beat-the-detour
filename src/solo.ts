@@ -20,15 +20,17 @@ export type Session = {
   index: number;
   route: Route;
   best: Progress;
-  screen: 'map' | 'list' | 'result' | 'replay';
-  // Store the best route for comparison
-  bestRoute?: Route;
+  screen: 'map' | 'list' | 'result' | 'replay' | 'compare';
+  bestRoutes: Readonly<Partial<Record<string, Route>>>;
+  // Only the current result keeps the displaced record.
+  improvement?: { previous: number; route?: Route };
 };
 export function resume(best: Progress = []): Session {
   const index = Math.min(best.length, boards.length - 1);
   return {
     index,
     parked: [],
+    bestRoutes: {},
     best,
     route: newRoute(boards[index].depot),
     screen: best.length === boards.length ? 'list' : 'map',
@@ -42,7 +44,11 @@ function attempts(s: Session): readonly Attempt[] {
     : s.parked;
 }
 export function encode(s: Session) {
-  const completed = s.best.map((best, i) => ({ id: boards[i].id, revision: boards[i].revision, best }));
+  if (s.campaign) return encode(s.campaign);
+  const completed = s.best.map((best, i) => {
+    const { id, revision } = boards[i];
+    return { id, revision, best, route: s.bestRoutes[id] };
+  });
   const [draft = null, ...parked] = attempts(s).map(({ index, route }) => ({
     id: boards[index].id,
     revision: boards[index].revision,
@@ -87,13 +93,22 @@ export function decode(raw: string | null): Session {
   }
   if (data?.version !== 2 || !Array.isArray(data.completed) || data.completed.length > boards.length)
     throw Error('Invalid progress');
+  const bestRoutes: Record<string, Route> = {};
   const best: Progress = data.completed.map(
-    (entry: { id: string; revision: string; best: unknown }, i: number) => {
+    (entry: { id: string; revision: string; best: unknown; route?: unknown }, i: number) => {
       const m = boards[i];
       if (entry.id !== m.id) throw Error('Unknown level');
-      return compatible(m, entry.revision) && validBest(entry.best) && entry.best >= m.shortest
-        ? entry.best
-        : null;
+      if (!compatible(m, entry.revision) || !validBest(entry.best) || entry.best < m.shortest) return null;
+      const route = entry.route;
+      if (
+        entry.revision === m.revision &&
+        Array.isArray(route) &&
+        route.length === entry.best + 1 &&
+        route.every(Number.isSafeInteger) &&
+        score(m, route) === entry.best
+      )
+        bestRoutes[m.id] = route;
+      return entry.best;
     },
   );
   const saved: Attempt[] = [];
@@ -110,7 +125,7 @@ export function decode(raw: string | null): Session {
       saved.push({ index, route: d.route });
   }
   const [active, ...parked] = saved;
-  return active ? { ...active, best, parked, screen: 'map' } : resume(best);
+  return active ? { ...active, best, bestRoutes, parked, screen: 'map' } : { ...resume(best), bestRoutes };
 }
 export function continueIndex(s: Session) {
   return attempts(s)[0]?.index ?? s.best.length;
@@ -127,6 +142,7 @@ export type Action =
   | 'submit'
   | 'next'
   | 'replay'
+  | 'compare'
   | 'show'
   | 'exit'
   | { move: number }
@@ -137,11 +153,12 @@ export function canOpen(index: number, best: Progress, dev: boolean) {
 export function play(s: Session, a: Action, dev = false): Session {
   const { index, best, route, screen } = s;
   const map = boards[index];
-  if (screen === 'replay') return a === 'exit' ? { ...s, screen: 'result' } : s;
+  if (a === 'compare' && screen === 'result' && s.improvement?.route) return { ...s, screen: 'compare' };
+  if (screen === 'replay' || screen === 'compare') return a === 'exit' ? { ...s, screen: 'result' } : s;
   if (a === 'show' && screen === 'result') return { ...s, screen: 'replay' };
   if (a === 'list')
     return screen === 'result'
-      ? { ...s, route: newRoute(map.depot), screen: 'list' }
+      ? { ...s, improvement: undefined, route: newRoute(map.depot), screen: 'list' }
       : { ...s, screen: 'list' };
   if (a === 'back') return { ...s, screen: 'map' };
   if (a === 'continue') return play(s, { open: continueIndex(s) });
@@ -150,6 +167,7 @@ export function play(s: Session, a: Action, dev = false): Session {
     if (a.open > best.length) {
       return {
         campaign: s.campaign ?? s,
+        bestRoutes: s.bestRoutes,
         best,
         parked: [],
         index: a.open,
@@ -160,8 +178,9 @@ export function play(s: Session, a: Action, dev = false): Session {
     if (s.campaign) return play(s.campaign, a);
     const drafts = attempts(s);
     const selected = drafts.find((d) => d.index === a.open);
+    const { improvement, ...progress } = s;
     return {
-      ...s,
+      ...progress,
       index: a.open,
       screen: 'map',
       route: selected?.route ?? newRoute(boards[a.open].depot),
@@ -182,15 +201,17 @@ export function play(s: Session, a: Action, dev = false): Session {
     const count = score(map, route);
     if (count === null) return s;
     if (s.campaign) return { ...s, screen: 'result' };
+    const previous = best[index];
+    if (previous != null && count >= previous) return { ...s, screen: 'result' };
     const updated = best.slice();
-    const oldBest = best[index];
-    updated[index] = Math.min(best[index] ?? Infinity, count);
-    // Store the route for comparison when a new personal best is achieved
-    const session = { ...s, best: updated, screen: 'result' as 'map' | 'list' | 'result' | 'replay' };
-    if (updated[index] < (oldBest ?? Infinity) && oldBest !== undefined) {
-      return { ...session, bestRoute: route };
-    }
-    return session;
+    updated[index] = count;
+    return {
+      ...s,
+      screen: 'result',
+      best: updated,
+      bestRoutes: { ...s.bestRoutes, [map.id]: route },
+      improvement: previous == null ? undefined : { previous, route: s.bestRoutes[map.id] },
+    };
   }
   return s;
 }
