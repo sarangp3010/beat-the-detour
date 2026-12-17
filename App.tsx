@@ -23,10 +23,6 @@ import {
   type Session,
 } from './src/solo';
 
-// Import Route type and undoRoute function
-import type { Route } from './src/game';
-import { undoRoute } from './src/game';
-
 function Game({ initial }: { initial: Session }) {
   const [state, send] = useReducer((s: Session, a: Action) => play(s, a, __DEV__), initial);
   const { index, screen, route, best } = state;
@@ -41,10 +37,6 @@ function Game({ initial }: { initial: Session }) {
   const first = index === 0;
   const { size, compact } = useBoardLayout(map);
   const [daily, setDaily] = useState(false);
-  const [inPractice, setInPractice] = useState(false);
-  const [practiceRoute, setPracticeRoute] = useState<Route>([]);
-  const [practiceRoutePrefix, setPracticeRoutePrefix] = useState<Route>([]);
-  
   if (finish.pending && screen === 'result')
     return (
       <View style={{ flex: 1, paddingHorizontal: 16 }}>
@@ -52,21 +44,6 @@ function Game({ initial }: { initial: Session }) {
       </View>
     );
   if (daily) return <Daily campaign={() => setDaily(false)} />;
-  
-  // Function to start practice mode
-  function startPractice(routePrefix: Route) {
-    setPracticeRoutePrefix(routePrefix);
-    setInPractice(true);
-    // Create a new route that starts with the prefix but can be modified
-    setPracticeRoute(routePrefix);
-  }
-  
-  // Function to end practice mode and return to replay
-  function endPractice(newRoute: Route) {
-    setInPractice(false);
-    setPracticeRoute([]);
-    setPracticeRoutePrefix([]);
-  }
   
   function list() {
     setPanning(false);
@@ -97,61 +74,22 @@ function Game({ initial }: { initial: Session }) {
           {screen === 'list' && <Button label="Back" onPress={() => send('back')} />}
         </View>
         {finish.failed && <Button label="Save failed · Retry" onPress={finish.retry} />}
-        {inPractice ? (
-          // Practice mode - show the practice route controls
-          <>
-            <Text style={s.kicker}>PRACTICE MODE</Text>
-            <Text style={[s.title, large && { fontSize: 22 }]}>
-              Level {index + 1}
-            </Text>
-            <RouteControls
-              hints
-              map={map}
-              first={first}
-              route={practiceRoute}
-              send={(action) => {
-                if (action === 'submit') {
-                  // Handle practice submission
-                  endPractice(practiceRoute);
-                  send('replay'); // Return to replay mode
-                } else {
-                  // For other actions, update the practice route
-                  if (action === 'undo') {
-                    setPracticeRoute(undoRoute(practiceRoute));
-                  } else if (typeof action === 'object' && 'move' in action) {
-                    // Add a move to the practice route
-                    const newRoute = [...practiceRoute, action.move];
-                    setPracticeRoute(newRoute);
-                  } else {
-                    send(action);
-                  }
-                }
-              }}
-              stat="Best"
-              value={best[index] ?? '—'}
-              panning={panning}
-              setPanning={setPanning}
-              setDrawing={setDrawing}
-            />
-          </>
-        ) : screen === 'compare' && state.improvement?.route ? (
+        {screen === 'compare' || screen === 'replay' ? (
           <Replay
             map={map}
             count={count}
             size={size}
             exit={() => send('exit')}
-            comparison={[state.improvement.route, route]}
-          />
-        ) : screen === 'replay' ? (
-          <Replay 
-            map={map} 
-            count={count} 
-            size={size} 
-            exit={() => send('exit')} 
-            inPractice={inPractice}
-            practiceRoute={practiceRoute}
-            onPracticeStart={startPractice}
-            onPracticeEnd={endPractice}
+            comparison={screen === 'compare' && state.improvement?.route
+              ? [state.improvement.route, route] : undefined}
+            practice={{
+              best: best[index],
+              panning, setPanning, setDrawing,
+              tryFromStart: () => {
+                send('exit');
+                send('replay');
+              },
+            }}
           />
         ) : screen === 'list' ? (
           <ChapterMap state={state} send={send} />

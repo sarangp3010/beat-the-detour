@@ -48,6 +48,8 @@ The local daily save uses its own AsyncStorage key and records sessions by date,
 
 ## Progress and replay
 
+In a campaign replay, pause and use **Previous Step** or **Next Step** to choose a junction. **Try a Different Turn** keeps every street up to that point. Tap or drag to finish. Undo stops at the junction and Reset returns to it. Submitting shows your practice total without saving it. **Back to Replay** returns to the same step paused. **Try From Start** starts a normal attempt from the depot.
+
 Campaign saves the route with each new personal best. Equal or slower finishes keep the original route. On an improvement, **Compare Routes** opens your previous best. Select **New Best** or **Previous Best** to restart playback on that route. **Exit Replay** returns to results. **Show Best Route** always uses a verified shortest solution.
 
 Older scores without a valid matching route still show the streets saved. Comparison becomes available when both routes are available for the same board revision.

@@ -95,6 +95,7 @@ type Props = {
   map: MapData;
   route: Route;
   send: (a: 'undo' | 'reset' | 'submit' | { move: number }) => void;
+  branchStep?: number;
   hints?: boolean;
   first?: boolean;
   stat: string;
@@ -121,6 +122,7 @@ export function RouteControls({
   map,
   route,
   send,
+  branchStep = 0,
   first = false,
   stat,
   value,
@@ -258,7 +260,7 @@ export function RouteControls({
           <View key={a} style={{ flex: 1 }}>
             <Button
               label={a === 'undo' ? 'Undo' : 'Reset'}
-              disabled={(panning && !blocked) || !count}
+              disabled={(panning && !blocked) || count <= branchStep}
               onPress={() => {
                 request(false);
                 setFeedback('');
