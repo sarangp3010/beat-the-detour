@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Beat the Detour",
+    "slug": "beat-the-detour",
+    "plugins": ["./plugins/withIosScene"],
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F8F5E9",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sarang.beatthedetour",
+      "buildNumber": "1"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#11675F"
+      },
+      "package": "com.sarang.beatthedetour",
+      "versionCode": 1
+    },
+    "icon": "./assets/icon.png"
+  }
+}

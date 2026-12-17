@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+*.log
+credentials.json
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.ipa
+*.apk
+*.aab

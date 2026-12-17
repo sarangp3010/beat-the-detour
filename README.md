@@ -1,0 +1,69 @@
+# Beat the Detour
+
+An offline, single-player delivery puzzle for iOS and Android. Install Node 22.18+ or 24+, then run:
+
+```sh
+npm ci
+npx expo start
+```
+
+Use an SDK 54 compatible Expo Go client. Press i for iOS Simulator or a for an Android emulator. Development uses Metro to load the app. All campaign data and gameplay are local.
+
+## Playing
+
+Start at the diamond. Tap an adjacent intersection or drag from the teal ring along streets in Campaign and Daily Detour. Turn at a dot. Lift to keep your moves, then start again at the ring. Undo removes one street. Visit every house and return to the diamond, then tap Submit Route. The original Level 1 perimeter is ← ← ← ↑ ↑ ↑ → → → ↓ ↓ ↓. Striped barriers block travel in both directions. Each traversal counts. Any valid delivery route unlocks the next level. The shortest length on the result screen is optional.
+
+On large maps, zoom follows your position. Fit map shows the whole neighborhood. Choose Pan map to drag without moving, then Resume play to return to your position. Levels opens the Chapter Map. Tap a chapter to expand or collapse it, then choose an unlocked level. Continue restores the most recent unfinished route or opens the next unfinished level.
+
+## Perfect Route Medals
+
+A check means complete. A medal means your submitted best matches the shortest possible street count. Any shortest route qualifies. A slower replay keeps your medal. Show Best Route is available after a win and never changes your score.
+
+Chapter headers show completions and earned medals. Choose **Medals left** to see completed levels still missing a medal and the street count to aim for on each card. A completion without a comparable score after a board revision still counts toward unlocking and appears here until you earn its medal. Development-only test runs leave progress and medals untouched.
+
+## Daily Detour
+
+Tap **Daily Detour** next to Campaign to see Today’s Map. Start or resume the untimed round, visit every house and return to the depot. Submit, then choose **Play the Detour**. One street you used gets a red barricade. It is closed in both directions, including after Reset. Each round has its own optional solution replay.
+
+The map changes at **midnight on the device’s local calendar**. The same local date selects the same map on both platforms, with no network or account. Map 1 is anchored to December 13, 2026. Maps repeat every 14 calendar days, so Map 1 returns December 27. The second round depends on your submitted route. Opening a new date doesn't remove unfinished rounds. Use **Today’s Map** to switch dates and **Unfinished Maps** to resume an older session.
+
+Map 1 example, starting from the bottom-right diamond, one tap per arrow:
+
+- Round 1, 12 streets — ← ← ← ↑ ↑ ↑ → → → ↓ ↓ ↓
+- The top-left horizontal street closes.
+- Round 2, 14 streets — ← ← ← ↑ ↑ ↑ ↓ → ↑ → → ↓ ↓ ↓
+
+Development uses `node tools/daily.mjs` to build src/daily.json separately from the campaign. For each possible street closure, the existing solver searches the complete movement and delivery state. Only solvable closures and their shortest replays ship. Among streets traversed, the game chooses the highest resulting minimum and breaks ties by the board's fixed street order. The validator also checks that no complete first route can avoid every eligible street. If no closure is available, the results screen lets the player finish after Round 1.
+
+The local daily save uses its own AsyncStorage key and records sessions by date, with board ID, phase, routes, scores and barricade. Campaign storage is unchanged.
+
+## Road rules
+
+- Level 16 introduces arrows. Travel only in the direction shown.
+- Level 36 introduces parcel A. Collect the purple square marked A, then visit the matching house. If you passed the house earlier, return after pickup.
+- Level 48 introduces blue bridges marked 1. Crossing closes the bridge in both directions until you undo the crossing or reset.
+- Levels 17–18, 37–38 and 49–50 practice each rule separately. Arrows and parcels first combine at 39.
+- Levels 51–100 allow one crossing per street. A × marks a used street in either direction. Return to an intersection along a different road. Undo reopens the last street.
+- If the game proves there is no way to finish, drawing stops. Undo the indicated number of moves or reset. Try Level 51 from the depot with ← ↑ →, undo once, then continue ← ↓ ← ↑ ↑ ↑ → → → ↓ ↓ ↓.
+
+## Progress and replay
+
+The app keeps one draft per level locally. Relaunch or use Levels → Continue to resume the latest unfinished route. Levels marked Resume reopen their own saved attempts. Undo removes the last move, including its delivery, pickup or bridge change. Reset clears only the current attempt. Only submitting a complete route updates a best.
+
+The game saves the submission before the van follows your own route. Skip goes straight to results, as does Reduce Motion. Try Again starts a fresh attempt. Show Best Route reveals an example only on request. Pause, exit or switch examples where available.
+
+See [opening puzzle notes](OPENING.md) for worked examples and teaching goals.
+
+AsyncStorage uses the existing solo key. Array saves migrate to completed level records with stable IDs and board revisions. Unversioned scores carry forward on Level 1 and Levels 11–15. Versioned saves retain completions and unlocks. Levels 2–10, 16, 36 and 48 now have new revisions. Previous scores on these boards are excluded and previous drafts from the last release carry forward when every move is still legal. Route history is validated and replayed to restore a draft. Keep the ID sequence stable.
+
+## Development checks
+
+```sh
+npm run typecheck
+npm test
+npm run validate
+```
+
+The app reads src/levels.json offline. To rebuild it, run `node tools/generate.mjs` and repeat the checks. The development solver uses breadth-first search over intersection, deliveries, collected parcels and spent bridges on reusable roads. For single-use streets it searches trails with an undirected edge set, backtracking until the exact shortest length is proved. Hint and dead-end checks share this search and yield between batches. The same directed transitions in src/rules.ts govern gameplay, restoration and replay validation. The validator checks all eight board orientations and up to three distinct shortest routes per level. The earlier duel UI remains outside the entry point.
+
+See [private build notes](BETA.md) and the [tester walkthrough](PLAYTEST.md).
