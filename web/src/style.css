@@ -16,6 +16,7 @@
 }
 body {
   margin: 0;
+  overflow-x: clip;
   background: var(--cream);
   color: var(--ink);
   font:
@@ -325,6 +326,19 @@ textarea {
   -webkit-user-select: none;
   width: 100%;
 }
+#boardArea { width: 100%; min-width: 0; }
+#boardViewport { width: 100%; max-height: min(72svh, 540px); overflow: auto; overscroll-behavior: contain; border-radius: 18px; }
+#viewControls { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+#viewControls button { background: #fffef7; border: 2px solid var(--edge); min-width: 48px; min-height: 48px; }
+#viewControls #pan { margin-left: auto; }
+#viewControls #pan[aria-pressed="true"] { background: #cde7d4; border-color: var(--teal); }
+#board[data-pan="true"] { touch-action: pan-x pan-y; cursor: grab; }
+#board[data-pan="true"] button { pointer-events: none; }
+#board button[data-hint="true"] .node { outline: 5px solid #f2a51b; outline-offset: 5px; }
+#practiceTools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; }
+#practiceTools button { background: #fffef7; border: 2px solid var(--edge); }
+#finishTools { display:flex; align-items:center; justify-content:center; gap:12px; font-weight:900; }
+#finishTools button { background:#fffef7; border:2px solid var(--edge); }
 #board > svg {
   position: absolute;
   inset: 0;
@@ -480,8 +494,8 @@ textarea {
     margin: 0;
   }
   #game {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     width: min(92%, 460px);
     min-height: auto;
@@ -518,11 +532,13 @@ textarea {
     margin: 0;
     text-align: center;
   }
-  #board {
+  #boardArea {
     order: 1;
-    width: min(100%, max(280px, 45svh));
-    margin-bottom: 12px;
+    width: min(100%, 40svh);
+    margin-bottom: 0;
   }
+  #boardViewport { max-height: min(62svh, 440px); }
+  #practiceTools, #replayTools, #finishTools { order: 2; }
   .tools {
     order: 2;
     width: 100%;
@@ -561,11 +577,30 @@ textarea {
   }
 }
 @media (max-width: 355px) {
+  #game .tools { min-width: 0; gap: 5px; }
+  #game .tools button { min-width: 0; padding-inline: 5px; gap: 3px; font-size: 14px; }
+  #game .tools button svg { width: 18px; height: 18px; }
+  body:has(#game:not([hidden])) header .brand { display: none; }
+  body:has(#game:not([hidden])) header nav {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+  body:has(#game:not([hidden])) header nav button { flex: 0 0 auto; }
+  body:has(#game:not([hidden])) #help,
+  body:has(#game:not([hidden])) #dailyOpen,
+  body:has(#game:not([hidden])) #challenge { font-size: 0; }
+  body:has(#game:not([hidden])) #help::after { content: 'Help'; font-size: 13px; }
+  body:has(#game:not([hidden])) #dailyOpen::after { content: 'Daily'; font-size: 13px; }
+  body:has(#game:not([hidden])) #challenge::after { content: 'Code'; font-size: 13px; }
   body:has(#game:not([hidden])) nav button {
     padding-inline: 4px;
   }
   #game {
-    gap: 9px;
+    gap: 5px;
   }
   nav {
     font-size: 13px;
@@ -582,3 +617,5 @@ textarea {
     transition: none !important;
   }
 }
+#levels{width:min(96%,820px);max-height:86vh;overflow:auto}#chapterList{display:grid;gap:12px}#chapterList section{background:#eff3e5;border-radius:12px;padding:12px}#chapterList h3{margin:0 0 5px}#chapterList section>div{display:flex;flex-wrap:wrap;gap:6px}#chapterList button{background:#fff;min-width:62px;border:1px solid #b8c9b4}#chapterList button:disabled{opacity:.55}#resultExtra{display:grid;gap:8px;margin:12px 0}#resultExtra button{border:1px solid #aac4b0}#replayTools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:center;margin:5px auto;max-width:500px}#replayTools button{background:#fff;border:1px solid #b8c9b4}#replayStatus{text-align:center;font-weight:900}#game:has(#replayTools:not([hidden])) #submit{display:none}
+@media(max-width:740px){#game .tools,#game #submit{flex-shrink:0}#game #submit{margin-top:10px}}

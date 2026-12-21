@@ -1,17 +1,23 @@
 import './style.css';
-import { boards, score, type MapData } from '../../app/src/solo.ts';
+import {boards,score,play,decode,encode,type Session,type Action,type MapData} from '../../app/src/solo.ts';
+import {chapterProgress} from '../../app/src/chapters.ts';
+import {begin,advanceDaily,roundMap,boardOn,choose,localDate,readDaily,unfinished,type DailySession,type Archive} from '../../app/src/daily.ts';
+import {findHint} from '../../app/src/hint.ts';
+import {branch,practiceMove,type Practice} from '../../app/src/practice.ts';
 import {
   newRoute,
   undoRoute,
   currentIntersection,
   streetCount,
   street,
+  traveled,
   endpoints,
   type Route,
 } from '../../app/src/game.ts';
 import { inspect, rejection } from '../../app/src/rules.ts';
 import { startStroke } from '../../app/src/draw.ts';
 import { openChallenge } from './challenge.ts';
+import { generateChallengeCode } from '../../app/src/challenge.ts';
 import { neighborhood } from './art.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,26 +35,63 @@ button('challenge').onclick = () => {
   dialog('entry').showModal();
   el('code').focus();
 };
-let map: MapData = boards[0],
-  route: Route = newRoute(map.depot);
+let campaign:Session;try{campaign=decode(localStorage.getItem('btd.web.campaign'))}catch{campaign=decode(null)}
+if(campaign.best.length||campaign.route.length>1)button('play').lastChild!.textContent='Continue';
+let archive:Archive;try{archive=readDaily(localStorage.getItem('btd.web.daily'))}catch{archive={}}
+let daily:DailySession|undefined,mode:'solo'|'daily'|'challenge'|'practice'|'replay'='solo';
+let practice:Practice|undefined,replayRoute:Route|undefined,replayStep=0,compareRoutes:Route[]=[];
+let replayOptions:Route[]=[];
+let replayReturn:{mode:'solo'|'daily'|'challenge';map:MapData;route:Route}|undefined;
+let hintTarget=-1,hintMessage='',hintGeneration=0,blocked=false;
+function clearHint(){hintGeneration++;hintTarget=-1;hintMessage='';blocked=false}
+function analyze(show:boolean){if(mode!=='solo'&&mode!=='practice')return;const generation=hintGeneration;const solver=findHint(map,route,()=>{if(generation===hintGeneration){blocked=true;hintMessage='This route can’t be completed. Undo or Reset.';render()}});if(show){hintMessage='Finding a helpful next move…';render()}function search(){if(generation!==hintGeneration)return;let result=solver.next();const deadline=performance.now()+5;while(!result.done&&performance.now()<deadline)result=solver.next();if(!result.done){setTimeout(search,0);return}if('undo'in result.value){blocked=true;hintMessage=`This route can’t be completed. Undo ${result.value.undo} move${result.value.undo===1?'':'s'} or Reset.`}else if(show){hintTarget='next'in result.value?result.value.next:-1;hintMessage='next'in result.value?'Try the ringed intersection next.':'Your route is complete. Submit it!'}else hintMessage='';render()}setTimeout(search,0)}
+let map: MapData = boards[campaign.index], route:Route=campaign.route;
+function store(){localStorage.setItem('btd.web.campaign',encode(campaign));if(daily){archive[daily.date]=daily;localStorage.setItem('btd.web.daily',JSON.stringify(archive))}}
+function solo(action:Action){campaign=play(campaign,action);route=campaign.route;map=boards[campaign.index];store()}
+function dailyAction(action:Parameters<typeof advanceDaily>[1]){if(!daily)return;daily=advanceDaily(daily,action);map=roundMap(daily,daily.phase==='second'||daily.phase==='done'?2:1);route=daily.route;store()}
 let challenge: ReturnType<typeof openChallenge> | undefined;
 let nodes: HTMLButtonElement[] = [];
 let step = 0,
   pad = 0;
+let zoom=1,panning=false,lastBoard='';
+let finishing=false,finishTimer:number|undefined,finishRoute:Route|undefined,finishDone:(()=>void)|undefined;
+function stopFinish(){clearTimeout(finishTimer);finishing=false;el('finishTools').hidden=true}
+function completeFinish(){if(!finishing)return;stopFinish();route=finishRoute!;render();finishDone?.()}
+function animateFinish(full:Route,done:()=>void){if(matchMedia('(prefers-reduced-motion: reduce)').matches){done();return}finishRoute=full;finishDone=done;finishing=true;el('finishTools').hidden=false;let step=0;function tick(){if(!finishing)return;route=full.slice(0,step+1);render();if(step<full.length-1){step++;finishTimer=window.setTimeout(tick,105)}else completeFinish()}tick()}
+button('skipFinish').onclick=completeFinish;
+const viewport=el('boardViewport');
+function sizeBoard(){const fit=el('boardArea').clientWidth;board.style.width=`${Math.max(fit,(map.columns+0.2)*52)*zoom}px`;el('zoomLabel').textContent=`${Math.round(zoom*100)}%`;board.dataset.pan=String(panning);button('pan').setAttribute('aria-pressed',String(panning))}
+button('zoomIn').onclick=()=>{zoom=Math.min(2.25,Math.round((zoom+0.25)*100)/100);sizeBoard()};
+button('zoomOut').onclick=()=>{zoom=Math.max(1,Math.round((zoom-0.25)*100)/100);sizeBoard()};
+button('pan').onclick=()=>{panning=!panning;sizeBoard();el('feedback').textContent=panning?'Pan the map now. Tap Pan map again to draw.':'Tap or drag from the van to draw.'};
 const point = (i: number) => [pad + (i % map.columns) * step, pad + Math.floor(i / map.columns) * step];
 const van =
   '<path fill="currentColor" stroke="none" d="M1 5h13v12H1zm14 4h4l4 5v3h-8z"/><circle cx="6" cy="18" r="2" fill="white"/><circle cx="18" cy="18" r="2" fill="white"/>';
 const house = '<path d="M2 11 12 3l10 8M5 9v12h14V9M10 21v-7h4v7"/>';
 const icon = (inside: string) => `<svg aria-hidden="true" viewBox="0 0 24 24">${inside}</svg>`;
+const openingQuestions:Record<string,string>={
+  'solo-002':'Can you visit all 3 houses in one trip back to ◆?',
+  'solo-003':'Which house would you visit first? Remember to return to ◆.',
+  'solo-004':'Which house could you visit on the way home to ◆?',
+  'solo-005':'Can you spot 3 houses in a row? Finish at ◆.',
+  'solo-006':'Which houses would you save for the trip back to ◆?',
+  'solo-007':'Look for a shortcut across the map. Finish at ◆.',
+  'solo-008':'You can use a street again. Visit every house and return to ◆.',
+  'solo-009':'Can you link both groups of houses in one trip back to ◆?',
+  'solo-010':'Plan a trip to all 6 houses. Where will you turn back toward ◆?',
+};
 function start() {
-  route = newRoute(map.depot);
+  stopFinish();
+  if(mode==='solo'){map=boards[campaign.index];route=campaign.route}else if(mode==='daily'&&daily){map=roundMap(daily,daily.phase==='second'||daily.phase==='done'?2:1);route=daily.route}else if(mode==='challenge')route=newRoute(map.depot);
+  if(lastBoard!==map.id+map.revision){zoom=1;panning=false;lastBoard=map.id+map.revision}
   el('home').hidden = true;
   el('game').hidden = false;
-  el('level').textContent = challenge
-    ? `Beat My Detour · Beat ${challenge.targetScore} streets`
-    : 'Level 1 · First delivery';
+  el('practiceTools').hidden=mode!=='practice';
+  el('level').textContent=mode==='daily'?`Daily Detour · ${daily?.date} · Round ${daily?.phase==='second'||daily?.phase==='done'?2:1}`:mode==='solo'?`Level ${campaign.index+1} of 100`:mode==='practice'?'Practice':mode==='replay'?'Replay':challenge?`Beat My Detour · Beat ${challenge.targetScore} streets`:'';
   board.dataset.board = map.id;
   board.dataset.revision = map.revision;
+  el('viewControls').hidden=map.columns<=4&&map.rows<=4;
+  sizeBoard();
   step = 100 / (map.columns + 0.2);
   pad = 0.6 * step;
   board.style.setProperty('--hit', `min(${step * 0.92}%, 80px)`);
@@ -75,12 +118,13 @@ function render(error = '') {
   const held = state.picked.includes(pickup);
   el('streets').textContent = String(streetCount(route));
   el('houses').textContent = state.delivered.length + ' / ' + map.houses.length;
-  button('undo').disabled = button('reset').disabled = route.length === 1;
-  button('submit').disabled = !state.complete;
+  button('undo').disabled = button('reset').disabled = finishing||mode==='replay'||route.length <= (mode==='practice'?(practice?.prefix.length??1):1);
+  button('submit').disabled = finishing||mode==='replay'||blocked||!state.complete;
+  button('hint').hidden = mode!=='solo'&&mode!=='practice';
   const help = el('feedback');
   help.classList.toggle('bad', !!error);
   help.textContent =
-    error ||
+    (blocked?hintMessage:error || hintMessage) ||
     (state.complete
       ? 'All delivered! Submit your route.'
       : state.delivered.length === map.houses.length
@@ -89,14 +133,16 @@ function render(error = '') {
           ? 'Pick up the purple parcel A before visiting house A.'
           : held && !state.delivered.includes(recipient)
             ? 'Parcel collected. Deliver it to house A.'
+            : map.singleUse
+              ? route.length===1?'Use each street once. You can visit a dot again.':'× means used. Take a different street.'
             : map.bridges?.length
-              ? 'Blue bridges marked 1 can be crossed only once.'
+              ? state.used.length?'Bridge closed! Find another way or Undo.':'Blue bridges marked 1 can be crossed only once.'
               : map.oneWay?.length
-                ? 'Follow the arrows on one-way streets.'
+                ? map.id==='solo-016'&&route.length===1?'Follow the arrow left. The other street is your way home.':'Follow the arrows on one-way streets.'
                 : challenge
                   ? 'Go around striped barriers and return to the depot.'
                   : route.length === 1
-                    ? 'Tap a neighboring dot, drag from the van, or use the arrow keys.'
+                    ? map.id==='solo-001'?'Tap the yellow ring for your first move. Visit all houses and return to ◆.':openingQuestions[map.id]??'Tap a neighboring dot, drag from the van, or use the arrow keys.'
                     : 'Visit every house and return to the teal depot.');
 
   // Draw the roads from actual edge IDs, with the player's path above them.
@@ -110,6 +156,7 @@ function render(error = '') {
     const [a, b] = endpoints(edge);
     drawing += segment(a, b, '#fdf7e4', step * 0.35);
   }
+  const usedStreets=new Set(traveled(route));
   for (let i = 1; i < route.length; i++) drawing += segment(route[i - 1], route[i], '#117c70', step * 0.14);
   for (const edge of map.streets) {
     const [a, b] = endpoints(edge),
@@ -118,6 +165,8 @@ function render(error = '') {
     const pos = `translate(${(x + u) / 2} ${(y + v) / 2})`;
     if (map.closed.includes(edge) || state.used.includes(edge)) {
       drawing += `<g data-barrier="${edge}" transform="${pos} rotate(${y === v ? 90 : 0})"><rect x="-4.5" y="-2.2" width="9" height="4.4" fill="#b6421c" stroke="#fff" stroke-width=".55" rx="1"/><path d="M-3 1.65l1-3.3M-.5 1.65l1-3.3M2 1.65l1-3.3" stroke="white" stroke-width="1.2"/></g>`;
+    } else if(map.singleUse&&usedStreets.has(edge)){
+      drawing += `<g transform="${pos}"><circle r="2.5" fill="#3c514c"/><text y="1.4" text-anchor="middle" fill="white" font-size="4.3">×</text></g>`;
     } else if (map.bridges?.includes(edge)) {
       drawing += `<g transform="${pos}"><circle r="3.1" fill="#245794"/><text font-size="4.6" y="1.6" text-anchor="middle" fill="white">1</text></g>`;
     } else {
@@ -161,31 +210,28 @@ function render(error = '') {
       parcel || i === recipient ? 'parcel' : '',
     ].join(' ');
     const glyph = here ? icon(van) : depot ? '◆' : home ? icon(house) : parcel ? 'A' : '';
-    b.innerHTML =
+    b.dataset.hint=String(i===hintTarget||(mode==='solo'&&map.id==='solo-001'&&route.length===1&&i===map.depot-1));
+   b.innerHTML =
       `<span class="${classes}">${glyph}</span>` +
       (delivered || i === recipient ? `<span class="mark">${delivered ? '✓' : 'A'}</span>` : '');
   });
 }
-function move(i: number) {
-  const reason = rejection(map, route, i);
-  if (!reason) route = [...route, i];
-  render(reason);
-}
-function undo() {
-  route = undoRoute(route);
-  render();
-}
-button('undo').onclick = undo;
-button('reset').onclick = start;
-button('play').onclick = () => {
-  challenge = undefined;
-  map = boards[0];
-  start();
-};
+function move(i:number){if(finishing||mode==='replay'||blocked||(mode==='practice'&&practice?.total!==undefined)||mode==='daily'&&daily?.phase!=='first'&&daily?.phase!=='second')return;const reason=rejection(map,route,i);if(!reason){if(mode==='solo')solo({move:i});else if(mode==='daily')dailyAction({move:i});else if(mode==='practice'&&practice){practice=practiceMove(practice,{move:i});route=practice.route}else route=[...route,i];clearHint();render();if(route.length>1)analyze(false)}else render(reason)}
+function undo(){if(finishing||mode==='replay')return;if(mode==='solo')solo('undo');else if(mode==='daily')dailyAction('undo');else if(mode==='practice'&&practice){practice=practiceMove(practice,'undo');route=practice.route}else route=undoRoute(route);clearHint();render();if(route.length>1)analyze(false)}
+button('undo').onclick=undo;
+button('reset').onclick=()=>{if(finishing||mode==='replay')return;if(mode==='solo')solo('reset');else if(mode==='daily')dailyAction('reset');else if(mode==='practice'&&practice){practice=practiceMove(practice,'reset');route=practice.route}else route=newRoute(map.depot);clearHint();render()};
+button('play').onclick=()=>{clearHint();mode='solo';solo('continue');start()};
+function listLevels(){const root=el('chapterList');root.replaceChildren();const needs=el<HTMLInputElement>('needsMedal').checked;for(const chapter of chapterProgress(campaign.best,false)){const visible=chapter.levels.filter(level=>!needs||level.needsMedal);if(!visible.length)continue;const sec=document.createElement('section');const title=document.createElement('h3');title.textContent=`${chapter.icon} ${chapter.name} · ${chapter.completed}/${chapter.levels.length} complete · ${chapter.medals} medals`;sec.append(title);const row=document.createElement('div');for(const level of visible){const b=document.createElement('button');b.textContent=`${level.perfect?'🏅':level.completed?'✓':level.locked?'🔒':'▶'} ${level.index+1}`;b.setAttribute('aria-label',`Level ${level.index+1}, ${level.perfect?'perfect':level.completed?'completed':level.locked?'locked':'available'}`);b.disabled=level.locked;b.onclick=()=>{clearHint();mode='solo';practice=undefined;solo({open:level.index});dialog('levels').close();replayTools.hidden=true;start()};row.append(b)}sec.append(row);root.append(sec)}if(!root.children.length)root.textContent='No completed levels need a medal yet.'}
+button('levelsOpen').onclick=()=>{listLevels();dialog('levels').showModal()};
+el<HTMLInputElement>('needsMedal').onchange=listLevels;
+button('continue').onclick=()=>{clearHint();mode='solo';practice=undefined;solo('continue');dialog('levels').close();replayTools.hidden=true;start()};
+button('dailyOpen').onclick=()=>{const root=el('dailyChoices');root.replaceChildren();const today=localDate();for(const date of [today,...Object.keys(archive).filter(date=>date!==today&&unfinished(archive[date])).sort().reverse()]){const session=archive[date]??begin(date);const b=document.createElement('button');b.textContent=`${date===today?'Today’s Map':date} · ${boardOn(date).id} · ${session.phase==='done'?'View results':session.phase==='first'?'Start or resume Round 1':session.phase==='second'?'Resume Round 2':'Round 1 results'}`;b.onclick=()=>{clearHint();daily=session;mode='daily';dialog('dailyList').close();replayTools.hidden=true;start();if(session.phase==='done'||session.phase==='break'||session.phase==='finished')showDailyResult()};root.append(b)}dialog('dailyList').showModal()};
+button('hint').onclick=()=>{if(finishing||mode!=='solo'&&mode!=='practice')return;clearHint();analyze(true)};
+button('copyCode').onclick=async()=>{const field=el<HTMLTextAreaElement>('shareCode');try{await navigator.clipboard.writeText(field.value);el('copyStatus').textContent='Code copied.'}catch{field.select();el('copyStatus').textContent='Select and copy the code above.'}};
 el('entry').querySelector('form')!.onsubmit = (e) => {
   e.preventDefault();
   try {
-    challenge = openChallenge(el<HTMLTextAreaElement>('code').value);
+    mode='challenge';challenge = openChallenge(el<HTMLTextAreaElement>('code').value);
     map = challenge.map;
     dialog('entry').close();
     start();
@@ -193,27 +239,22 @@ el('entry').querySelector('form')!.onsubmit = (e) => {
     el('error').textContent = (err as Error).message;
   }
 };
-button('submit').onclick = () => {
-  const total = score(map, route);
-  if (total === null) return;
-  el('outcome').textContent = total === map.shortest ? 'Perfect route!' : 'Deliveries complete!';
-  el('score').textContent = `${total} streets · Shortest: ${map.shortest}`;
-  el('target').textContent = challenge
-    ? total < challenge.targetScore
-      ? 'You beat the detour!'
-      : total === challenge.targetScore
-        ? 'You tied the challenge.'
-        : 'Target to beat: ' + challenge.targetScore
-    : '';
-  dialog('result').showModal();
-  button('again').focus();
-};
-button('again').onclick = () => {
-  dialog('result').close();
-  start();
-};
+function addResultAction(label:string,fn:()=>void){const b=document.createElement('button');b.textContent=label;b.onclick=fn;el('resultExtra').append(b)}
+let replayPractice=false;
+let replayTimer:number|undefined,replayPlaying=true;
+function launchReplay(options:Route[],practise:boolean,comparison=false){if(!options.length)return;clearHint();replayReturn={mode:mode as 'solo'|'daily'|'challenge',map,route};compareRoutes=comparison?options:[];replayOptions=options;replayRoute=options[0];replayStep=0;replayPlaying=true;replayPractice=practise;dialog('result').close();showReplay()}
+function showReplay(){if(!replayRoute)return;clearTimeout(replayTimer);const entering=mode!=='replay';mode='replay';route=replayRoute.slice(0,replayStep+1);if(entering)start();else render();el('replayStatus').textContent=`${compareRoutes.length?(replayRoute===compareRoutes[0]?'Previous Best':'New Best'):(replayOptions.length>1?'One of the shortest routes':'Shortest route')} · Step ${replayStep}/${replayRoute.length-1} · ${inspect(map,route)!.delivered.length}/${map.houses.length} houses`;replayTools.hidden=false;button('switchRoute').hidden=replayOptions.length<2;button('switchRoute').textContent=compareRoutes.length?(replayRoute===compareRoutes[0]?'New Best':'Previous Best'):'Another Best Route';button('practice').hidden=!replayPractice;button('playPause').textContent=replayStep===replayRoute.length-1?'Watch Again':replayPlaying?'Pause':'Play';if(replayPlaying&&replayStep<replayRoute.length-1)replayTimer=window.setTimeout(()=>{replayStep++;showReplay()},replayStep?480:850)}
+function showDailyResult(){if(!daily)return;el('resultExtra').replaceChildren();el('outcome').textContent=daily.phase==='break'?'Round 1 complete':'Daily Detour complete';el('score').textContent=`Round 1: ${daily.scores[0]} streets · Shortest: ${roundMap(daily,1).shortest}`;el('target').textContent=daily.phase==='done'?`Round 2: ${daily.scores[1]} streets · Shortest: ${roundMap(daily,2).shortest}`:daily.phase==='break'?`A street from your route will close in both directions.`:'';button('again').hidden=true;for(const round of (daily.phase==='done'?[1,2]:[1]) as (1|2)[]){addResultAction(`Show Best Route · Round ${round}`,()=>{const selected=roundMap(daily!,round);map=selected;launchReplay([...selected.examples],false)})}if(daily.phase==='break'){const edge=choose(boardOn(daily.date),daily.route);if(edge){el('target').textContent=`Street ${edge} from your route closes in both directions. Find another way.`;addResultAction('Play the Detour',()=>{dialog('result').close();dailyAction('detour');start()})}else addResultAction('Finish Daily Detour',()=>{dialog('result').close();dailyAction('finish');showDailyResult()})}else if(daily.phase==='done'&&daily.closure){addResultAction('Challenge a Friend',()=>{el<HTMLTextAreaElement>('shareCode').value=generateChallengeCode(roundMap(daily!,2),daily!.closure!,daily!.scores[1],daily!.route);el('copyStatus').textContent='';dialog('share').showModal()})}dialog('result').showModal()}
+function resultActions(){el('resultExtra').replaceChildren();button('again').hidden=mode==='practice';if(mode==='solo'){if(campaign.index<99)addResultAction('Next Level',()=>{dialog('result').close();clearHint();solo('next');start()});addResultAction('Show Best Route',()=>launchReplay([...map.examples],true));if(campaign.improvement){const {previous,route:old}=campaign.improvement;const current=score(map,route)!;const p=document.createElement('p');p.textContent=`Previous best: ${previous} · New best: ${current} · ${previous-current} streets saved`;el('resultExtra').prepend(p);if(old)addResultAction('Compare Routes',()=>launchReplay([old,route],true,true))}}else if(mode==='practice'){addResultAction('Back to Replay',()=>{dialog('result').close();practice=undefined;showReplay()});addResultAction('Try From Start',()=>{dialog('result').close();practice=undefined;replayTools.hidden=true;mode='solo';solo('replay');start()})}}
+button('submit').onclick=()=>{const total=score(map,route);if(total===null||mode==='replay'||finishing)return;clearHint();if(mode==='solo')solo('submit');else if(mode==='daily'){dailyAction('submit');showDailyResult();return}else if(mode==='practice'&&practice){practice=practiceMove(practice,'submit');practiceTools.hidden=true}el('outcome').textContent=total===map.shortest?'Perfect route!':'Deliveries complete!';el('score').textContent=`${total} streets · Shortest: ${map.shortest}`;el('target').textContent=mode==='solo'?`Personal best: ${campaign.best[campaign.index]}${campaign.best[campaign.index]===map.shortest?' · 🏅 Perfect Route Medal':''}${campaign.improvement?` · ${campaign.improvement.previous-total} streets saved`:''}`:mode==='practice'?'Practice only · progress unchanged':challenge?`Target to beat: ${challenge.targetScore}`:'';resultActions();if(mode==='solo')animateFinish(route,()=>dialog('result').showModal());else dialog('result').showModal()};
+button('again').onclick=()=>{dialog('result').close();if(mode==='solo')solo('replay');else route=newRoute(map.depot);clearHint();start()};
+const replayTools=document.createElement('div');replayTools.id='replayTools';replayTools.hidden=true;replayTools.innerHTML='<span id="replayStatus"></span><button id="playPause">Pause</button><button id="previousStep">Previous Step</button><button id="nextStep">Next Step</button><button id="switchRoute">Another Route</button><button id="practice">Try a Different Turn</button><button id="exitReplay">Exit Replay</button>';el('boardArea').after(replayTools);
+const practiceTools=document.createElement('div');practiceTools.id='practiceTools';practiceTools.hidden=true;practiceTools.innerHTML='<span>Practice · Progress unchanged</span><button id="practiceBack">Back to Replay</button><button id="practiceStart">Try From Start</button>';replayTools.after(practiceTools);
+button('practiceBack').onclick=()=>{practice=undefined;showReplay()};
+button('practiceStart').onclick=()=>{practice=undefined;replayTools.hidden=true;mode='solo';solo('replay');start()};
+button('playPause').onclick=()=>{if(replayStep===replayRoute!.length-1){replayStep=0;replayPlaying=true}else replayPlaying=!replayPlaying;showReplay()};button('previousStep').onclick=()=>{replayPlaying=false;replayStep=Math.max(0,replayStep-1);showReplay()};button('nextStep').onclick=()=>{replayPlaying=false;replayStep=Math.min(replayRoute!.length-1,replayStep+1);showReplay()};button('switchRoute').onclick=()=>{if(replayOptions.length){replayRoute=replayOptions[(replayOptions.indexOf(replayRoute!)+1)%replayOptions.length];replayStep=0;replayPlaying=true;showReplay()}};button('practice').onclick=()=>{clearTimeout(replayTimer);replayPlaying=false;practice=branch(map,replayRoute!,replayStep);mode='practice';route=practice.route;replayTools.hidden=true;start()};button('exitReplay').onclick=()=>{clearTimeout(replayTimer);replayTools.hidden=true;if(!replayReturn)return;mode=replayReturn.mode;map=replayReturn.map;route=replayReturn.route;practice=undefined;start();if(mode==='daily')showDailyResult();else dialog('result').showModal()};
 document.addEventListener('keydown', (e) => {
-  if (el('game').hidden || document.querySelector('dialog[open]') || e.metaKey || e.altKey || e.ctrlKey)
+  if (el('game').hidden || mode==='replay' || document.querySelector('dialog[open]') || e.metaKey || e.altKey || e.ctrlKey)
     return;
   const moves: Record<string, number> = {
     ArrowUp: -map.columns,
@@ -235,7 +276,10 @@ document.addEventListener('keydown', (e) => {
 let drag:
   | { id: number; x: number; y: number; pitch: number; stroke: ReturnType<typeof startStroke> }
   | undefined;
+let panDrag:{id:number;x:number;y:number;left:number;top:number}|undefined;
 board.onpointerdown = (e) => {
+  if(panning){if(e.pointerType==='mouse'){panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};board.setPointerCapture(e.pointerId)}return}
+  if(mode==='replay')return;
   if (!e.isPrimary) {
     drag?.stroke.stop();
     return;
@@ -253,19 +297,23 @@ board.onpointerdown = (e) => {
   board.setPointerCapture(e.pointerId);
 };
 function trace(e: PointerEvent) {
-  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag || e.pointerId !== drag.id || mode==='replay'||blocked) return;
   const { x, y, pitch, stroke } = drag;
   const { moves, feedback } = stroke.trace((e.clientX - x) / pitch, (e.clientY - y) / pitch);
   if (moves.length || feedback) {
-    route = [...route, ...moves];
+    for(const move of moves){if(mode==='solo')solo({move});else if(mode==='daily')dailyAction({move});else if(mode==='practice'&&practice){practice=practiceMove(practice,{move});route=practice.route}else route=[...route,move]}
+    if(moves.length)clearHint();
     render(feedback);
+    if(moves.length&&route.length>1)analyze(false);
   }
 }
-board.onpointermove = trace;
+board.onpointermove = (e)=>{if(panDrag?.id===e.pointerId){viewport.scrollLeft=panDrag.left+panDrag.x-e.clientX;viewport.scrollTop=panDrag.top+panDrag.y-e.clientY;return}trace(e)};
 board.onpointerup = (e) => {
+  if(panDrag?.id===e.pointerId)panDrag=undefined;
   trace(e);
   if (drag?.id === e.pointerId) drag = undefined;
 };
 board.onlostpointercapture = (e) => {
+  if(panDrag?.id===e.pointerId)panDrag=undefined;
   if (drag?.id === e.pointerId) drag = undefined;
 };

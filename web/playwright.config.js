@@ -3,10 +3,10 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   use: {
     channel: process.env.BROWSER_CHANNEL || 'chrome',
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: 'http://127.0.0.1:4176',
     screenshot: 'off',
     video: 'off',
     trace: 'off',
   },
-  webServer: { command: 'npm run preview', port: 4173 },
+  webServer: { command: 'npx vite preview --host 127.0.0.1 --port 4176 --strictPort', port: 4176 },
 });

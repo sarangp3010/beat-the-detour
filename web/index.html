@@ -20,7 +20,7 @@
             <path d="M9 9a3 3 0 1 1 4 2.8q-1 .4-1 1.8M12 17h.01" /></svg
           >How to Play
         </button>
-        <button id="challenge">
+        <button id="levelsOpen">Levels</button><button id="dailyOpen">Daily Detour</button><button id="challenge">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 8v1m0 3v1m0 3v.2" /></svg
           >Enter Challenge Code
@@ -53,7 +53,7 @@
           <div>Houses <b id="houses"></b></div>
         </div>
         <p id="feedback" role="status"></p>
-        <div class="tools">
+        <div class="tools"><button id="hint">Hint</button>
           <button id="undo">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10q7 0 7 7v2" /></svg>Undo
           </button>
@@ -63,12 +63,14 @@
         </div>
         <button class="primary" id="submit">Submit Route</button>
       </div>
-      <div
+      <div id="boardArea"><div id="viewControls"><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Zoom in">+</button><button id="pan" aria-pressed="false">Pan map</button></div><div id="boardViewport"><div
         id="board"
         role="group"
         aria-label="Delivery map. Use arrow keys to move or select a neighboring intersection."
-      ></div>
+      ></div></div></div><div id="finishTools" hidden><span>Delivery run</span><button id="skipFinish">Skip</button></div>
     </main>
+    <dialog id="levels" aria-labelledby="levelsTitle"><button class="close" aria-label="Close">×</button><h2 id="levelsTitle">Campaign levels</h2><button id="continue">Continue</button><label class="filter"><input id="needsMedal" type="checkbox" /> Completed levels needing a medal</label><div id="chapterList"></div></dialog>
+    <dialog id="dailyList" aria-labelledby="dailyTitle"><button class="close" aria-label="Close">×</button><h2 id="dailyTitle">Daily Detour</h2><p>Today’s map uses your local date. An unfinished older map stays here.</p><div id="dailyChoices"></div></dialog>
     <dialog id="guide" aria-labelledby="guideTitle">
       <button class="close" aria-label="Close">×</button>
       <h2 id="guideTitle">How to Play</h2>
@@ -100,13 +102,14 @@
         <button class="primary">Play Challenge</button>
       </form>
     </dialog>
+    <dialog id="share" aria-labelledby="shareTitle"><button class="close" aria-label="Close">×</button><h2 id="shareTitle">Challenge a Friend</h2><p>Send this code to someone playing Beat the Detour.</p><textarea id="shareCode" readonly rows="3" aria-label="Challenge code"></textarea><button id="copyCode">Copy Code</button><p id="copyStatus" role="status"></p></dialog>
     <dialog id="result" aria-labelledby="outcome">
       <button class="close" aria-label="Close">×</button>
       <div class="badge" aria-hidden="true">★</div>
       <h2 id="outcome"></h2>
       <p id="score"></p>
       <p id="target"></p>
-      <button id="again" class="primary">Play Again</button><a href="./">Back to home</a>
+      <div id="resultExtra"></div><button id="again" class="primary">Play Again</button><a href="./">Back to home</a>
     </dialog>
   </body>
 </html>
