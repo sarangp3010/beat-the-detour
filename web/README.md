@@ -1,63 +1,25 @@
-# Beat the Detour website
+# Beat the Detour web
 
-This folder is reserved for the future public game site and private dashboard. Implementation is planned for a later phase. The notes below preserve the original design proposal.
+Run from the repository root with Node 22.18+ or 24+.
 
----
+```sh
+cd web
+npm ci
+npm run dev
+```
 
-## Public Game Website
+Open http://127.0.0.1:5173/. Choose **Play** for Level 1. Click or tap a neighboring dot, drag from the van, or use the arrow keys. Backspace undoes one street. Return to the depot after all deliveries and submit the route.
 
-### Visual Reference
-Based on the mobile game's UI patterns:
-- Clean, intuitive interface with clear visual hierarchy
-- Responsive design that works on all devices
-- Consistent color scheme and typography
+**Enter Challenge Code** accepts the mobile BMDv1 code or the complete mobile invitation. The browser checks the encoded board ID, revision, barricade and submitted route against bundled Daily data, even after the sender’s date has changed. Codes and attempts stay in the browser. Reloading starts fresh.
 
-### Key Components
+## Shared game logic
 
-#### 1. Hero Section
-- Eye-catching title: "Beat My Detour"
-- Brief game description
-- Call-to-action buttons (Play Now, How to Play)
+The site imports the TypeScript game modules under `../app/src/` directly. Keep the sibling app directory present when building. Vite bundles game data, local fonts and browser assets into `web/dist/`. The browser needs no Expo server.
 
-#### 2. Game Features
-- Visual showcase of core gameplay elements:
-  - Map visualization with barricades
-  - Route drawing interface
-  - Score tracking and comparison
-- Clear explanation of challenge mechanics
+## Verification
 
-#### 3. Challenge System
-- Challenge code entry form
-- Validation feedback
-- Results display with clear outcomes
+From this directory run `npm test`, `npm run build`, and `npm run test:browser`. Playwright starts a local preview of the production build on port 4173. Browser tests use installed Google Chrome by default. For Playwright Chromium, use `npx playwright install chromium` and `BROWSER_CHANNEL=chromium npm run test:browser`.
 
-#### 4. How to Play
-- Step-by-step instructions
-- Visual examples
-- Mobile-responsive layout
+The private dashboard is a future phase.
 
-### Technical Requirements
-- Responsive design for mobile and desktop
-- Fast loading times
-- Cross-browser compatibility
-- Accessible interface
-
-## Private Level Management Dashboard
-
-### User Roles
-- Admin users with full access
-- Content creators with level creation capabilities
-- Regular users with limited access
-
-### Key Features
-- Level creation and editing tools
-- Challenge code generation system
-- Analytics dashboard
-- User management
-- Version control for maps
-
-### Interface Design
-- Clean, organized layout
-- Intuitive navigation
-- Clear data visualization
-- Responsive controls
+[Original website and dashboard proposal](DESIGN-NOTES.md)

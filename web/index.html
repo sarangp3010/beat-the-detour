@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#faf7ec" />
+    <title>Beat the Detour · Delivery puzzle</title>
+    <link rel="icon" href="/src/logo.svg" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./" aria-label="Beat the Detour home"
+        ><img src="/src/logo.svg" width="48" height="48" alt="" /><span>Beat the Detour</span></a
+      >
+      <nav>
+        <button id="help">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M9 9a3 3 0 1 1 4 2.8q-1 .4-1 1.8M12 17h.01" /></svg
+          >How to Play
+        </button>
+        <button id="challenge">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 8v1m0 3v1m0 3v.2" /></svg
+          >Enter Challenge Code
+        </button>
+      </nav>
+    </header>
+    <main id="home">
+      <section class="intro">
+        <h1>
+          Beat the<br /><span
+            >Detour<svg aria-hidden="true" viewBox="0 0 350 20">
+              <path d="M3 15Q120 -9 344 8Q356 10 342 14Q189 7 10 20Z" /></svg
+          ></span>
+        </h1>
+        <p>Visit every house and get back to the depot in as few streets as possible.</p>
+        <button class="primary" id="play">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M5 4Q5 1 8 3L21 11Q23 12 21 14L8 22Q5 24 5 21Z" /></svg
+          >Play
+        </button>
+      </section>
+      <div id="art" aria-hidden="true"></div>
+    </main>
+    <main id="game" hidden>
+      <div class="panel">
+        <div class="caption" id="level"></div>
+        <h1 id="mission">Make your deliveries</h1>
+        <div class="stats">
+          <div>Streets <b id="streets">0</b></div>
+          <div>Houses <b id="houses"></b></div>
+        </div>
+        <p id="feedback" role="status"></p>
+        <div class="tools">
+          <button id="undo">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10q7 0 7 7v2" /></svg>Undo
+          </button>
+          <button id="reset">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>Reset
+          </button>
+        </div>
+        <button class="primary" id="submit">Submit Route</button>
+      </div>
+      <div
+        id="board"
+        role="group"
+        aria-label="Delivery map. Use arrow keys to move or select a neighboring intersection."
+      ></div>
+    </main>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <button class="close" aria-label="Close">×</button>
+      <h2 id="guideTitle">How to Play</h2>
+      <ol>
+        <li>
+          Start at the teal depot ◆. Tap a neighboring dot, drag from the van, or move with the arrow keys.
+        </li>
+        <li>Visit every house. A checkmark means you made the delivery.</li>
+        <li>Return to the depot and choose Submit Route. Every street counts, including return trips.</li>
+      </ol>
+      <p>Use Undo or Backspace for one step. Reset takes you back to the depot.</p>
+      <button class="primary" id="gotit">Got it</button>
+    </dialog>
+    <dialog id="entry" aria-labelledby="entryTitle">
+      <button class="close" aria-label="Close">×</button>
+      <h2 id="entryTitle">Beat My Detour</h2>
+      <form>
+        <label for="code">Paste a challenge code from the mobile game.</label>
+        <textarea
+          id="code"
+          required
+          rows="3"
+          maxlength="50000"
+          placeholder="BMDv1:…"
+          autocapitalize="off"
+          spellcheck="false"
+        ></textarea>
+        <p id="error" role="alert"></p>
+        <button class="primary">Play Challenge</button>
+      </form>
+    </dialog>
+    <dialog id="result" aria-labelledby="outcome">
+      <button class="close" aria-label="Close">×</button>
+      <div class="badge" aria-hidden="true">★</div>
+      <h2 id="outcome"></h2>
+      <p id="score"></p>
+      <p id="target"></p>
+      <button id="again" class="primary">Play Again</button><a href="./">Back to home</a>
+    </dialog>
+  </body>
+</html>
