@@ -3,9 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
-    "dashboard": "node dashboard/server.mjs",
-    "dev:all": "node tools/dev-all.mjs",
+    "dev": "node dashboard/server.mjs",
+    "serve:private": "BTD_SERVE_BUILT=1 node dashboard/server.mjs",
     "build": "tsc --noEmit && vite build && node tools/write-levels.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test": "node --experimental-strip-types --test tests/*.test.ts",

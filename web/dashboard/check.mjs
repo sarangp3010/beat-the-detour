@@ -7,7 +7,7 @@ const credentials=JSON.parse(await readFile(configPath,'utf8'));
 const browser=await chromium.launch({channel:'chrome'});
 const context=await browser.newContext({acceptDownloads:true,httpCredentials:credentials});
 const page=await context.newPage();
-await page.goto('http://127.0.0.1:5174/admin/');
+await page.goto('http://127.0.0.1:5173/admin/');
 assert.equal(await page.locator('#count').innerText(),'100 boards shown');
 await page.locator('#list [data-id="solo-100"]').click();
 assert.match(await page.locator('#step').innerText(),/Step 0 \/ 50/);

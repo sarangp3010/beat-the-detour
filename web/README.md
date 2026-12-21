@@ -1,13 +1,16 @@
 # Beat the Detour web
 
-Use Node 22.18+ or 24+. From `web/`:
+Use Node 22.18+ or 24+. Install both lockfiles once, then start the combined local server:
 
 ```sh
-npm ci
-npm run dev:all
+cd /path/to/beat-the-detour
+npm ci --prefix app
+npm ci --prefix web
+cd web
+npm run dev
 ```
 
-The public game is at http://127.0.0.1:5173/ and the directly accessible Campaign list is at http://127.0.0.1:5173/levels/. The private dashboard is at http://127.0.0.1:5174/admin/ and stays closed until local credentials are set up as described in [dashboard/README.md](dashboard/README.md). Run `npm run dev` for the public game alone or `npm run dashboard` for the protected dashboard alone.
+The public game is at http://127.0.0.1:5173/, the directly accessible Campaign list is at http://127.0.0.1:5173/levels/, and the private dashboard is at http://127.0.0.1:5173/admin/. The dashboard stays closed until local credentials are set up as described in [dashboard/README.md](dashboard/README.md). All three routes use the same listener.
 
 The Campaign and Daily Detour use the boards and rules in `../app/src/`. Browser progress stays in local browser storage and resumes after a reload. BMDv1 challenge codes from the mobile game open the same bundled board revision and barricade. The public game needs no Expo server or account.
 
@@ -19,7 +22,7 @@ Local builds use `/` as their asset base:
 npm run build
 ```
 
-The manual Pages workflow builds with `PUBLIC_BASE=/beat-the-detour/`, copies the public entry to `dist/levels/index.html`, checks the artifact, and uploads only `web/dist/`. It never starts or packages the dashboard. To test that path locally:
+The manual Pages workflow installs `app/` and `web/` dependencies from their lockfiles, builds with `PUBLIC_BASE=/beat-the-detour/`, copies the public entry to `dist/levels/index.html`, checks the artifact, and uploads only `web/dist/`. It never packages the dashboard. To test that path locally:
 
 ```sh
 npm run test:pages
@@ -27,6 +30,20 @@ npm run check:public
 ```
 
 After reviewing and pushing the workflow, choose **Settings → Pages → Build and deployment → Source: GitHub Actions** in the repository. Then start **Actions → Publish public Beat the Detour game → Run workflow** when ready. The workflow has no push trigger. Do not use GitHub Pages for the private dashboard.
+
+## Hosting both routes over HTTPS
+
+For a private deployment, run `npm run build` and `npm run build:dashboard` from `web/`, then start `npm run serve:private` with `BTD_ADMIN_CONFIG` pointing to a protected credential file outside the public site. The built server keeps `/` and `/levels/` public and protects `/admin/` on the same localhost port. Put an HTTPS reverse proxy in front of `127.0.0.1:5173`, forwarding the path unchanged. Expose only the proxy's HTTPS port and keep the Node listener on localhost. This private deployment is separate from the public-only GitHub Pages workflow.
+
+For example, a Caddyfile can route all three paths through one HTTPS domain:
+
+```caddyfile
+game.example.com {
+    reverse_proxy 127.0.0.1:5173
+}
+```
+
+Point the domain to the server and make ports 80 and 443 available for Caddy's HTTPS setup. Keep the credential file outside the served build directories. [Caddy's HTTPS documentation](https://caddyserver.com/docs/automatic-https) covers certificate setup.
 
 ## Checks
 

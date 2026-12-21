@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,10 +18,10 @@ async function freePort() {
   await new Promise((resolve) => server.close(resolve));
   return port;
 }
-async function launch(file, port, publicGame = false) {
-  const child = spawn(process.execPath, publicGame ? ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'] : ['dashboard/server.mjs'], {
+async function launch(file, port, built = false) {
+  const child = spawn(process.execPath, ['dashboard/server.mjs'], {
     cwd: root,
-    env: { ...process.env, BTD_ADMIN_CONFIG: file, BTD_ADMIN_PORT: String(port) },
+    env: { ...process.env, BTD_ADMIN_CONFIG: file, BTD_PORT: String(port), BTD_SERVE_BUILT: built ? '1' : '0' },
     stdio: 'ignore',
   });
   children.push(child);
@@ -40,6 +40,7 @@ const stop = async (child) => {
 };
 try {
   const missing = await launch(join(temp, 'missing.json'), await freePort());
+  assert.equal((await fetch(missing + 'levels/')).status, 200);
   assert.equal((await fetch(missing + 'admin/')).status, 503);
   assert.equal((await fetch(missing + 'admin/main.ts')).status, 503);
   await stop(children.pop());
@@ -81,13 +82,34 @@ try {
   }
   assert.equal((await fetch(admin + 'dashboard/main.ts', { headers: right })).status, 404);
   assert.equal((await fetch(admin + 'admin/@fs/' + file, { headers: right })).status, 404);
-  await stop(children.pop());
-
-  const publicUrl = await launch(file, await freePort(), true);
-  for (const path of ['dashboard/index.html', 'dashboard/main.ts', 'admin/', '@fs/' + fileURLToPath(new URL('../dashboard/main.ts', import.meta.url))]) {
+  const publicUrl = admin;
+  for (const path of ['dashboard/index.html', 'dashboard/main.ts', '@fs/' + fileURLToPath(new URL('../dashboard/main.ts', import.meta.url))]) {
     assert.equal((await fetch(publicUrl + path)).status, 404, `${path} must stay private`);
   }
+  assert.equal((await fetch(publicUrl + 'admin/')).status, 401);
   assert.equal((await fetch(publicUrl + 'levels/')).status, 200);
+  await stop(children.pop());
+
+  if (await Promise.all(['../dist/index.html', '../dashboard/dist/index.html'].map(async (name) => access(new URL(name, import.meta.url)).then(() => true, () => false))).then((found) => found.every(Boolean))) {
+    const built = await launch(file, await freePort(), true);
+    assert.equal((await fetch(built + 'levels/')).status, 200);
+    assert.equal((await fetch(built + 'admin/')).status, 401);
+    assert.equal((await fetch(built + 'admin/assets/index.js', { headers: wrong })).status, 401);
+    assert.equal((await fetch(built + 'admin/', { headers: right })).status, 200);
+    assert.equal((await fetch(built + 'dashboard/index.html')).status, 404);
+    const builtBrowser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+    try {
+      const builtContext = await builtBrowser.newContext({ httpCredentials: { username: 'admin', password } });
+      const builtPage = await builtContext.newPage();
+      await builtPage.goto(built + 'admin/');
+      await builtPage.locator('#count').getByText('100 boards shown').waitFor();
+      await builtContext.close();
+    } finally {
+      await builtBrowser.close();
+    }
+    await stop(children.pop());
+    console.log('Built combined server passed: public Levels and authenticated dashboard render on one port.');
+  }
   console.log('Admin gate passed: missing, wrong and correct credentials; direct pages, assets and board data; public server isolation.');
 } finally {
   await Promise.all(children.map(stop));
