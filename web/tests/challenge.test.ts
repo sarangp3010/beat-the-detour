@@ -1,9 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateChallengeCode } from '../../app/src/challenge.ts';
-import { rotation, rematch } from '../../app/src/daily.ts';
+import { rotation, rematch, boardOn } from '../../app/src/daily.ts';
 import type { Street } from '../../app/src/game.ts';
 import { openChallenge } from '../src/challenge.ts';
+
+test('all 14 Daily boards appear once per rotation and then repeat', () => {
+  assert.equal(rotation.length, 14);
+  assert.equal(new Set(rotation.map((board) => board.id)).size, 14);
+  const dates = Array.from({ length: 28 }, (_, offset) =>
+    new Date(Date.UTC(2026, 11, 13 + offset)).toISOString().slice(0, 10));
+  const ids = dates.map((date) => boardOn(date).id);
+  assert.deepEqual(ids.slice(0, 14), rotation.map((board) => board.id));
+  assert.deepEqual(ids.slice(14), ids.slice(0, 14));
+});
 
 test('mobile codes reproduce the board, revision, barricade and verified score for every rematch', () => {
   let n = 0;

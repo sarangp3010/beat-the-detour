@@ -55,11 +55,17 @@ test('practice branch finishes at 14 without changing the 12-street record',asyn
  await page.locator('#practice').click();await page.getByRole('button',{name:'Try From Start'}).click();await expect(page.locator('#streets')).toHaveText('0');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('btd.web.campaign')!));expect(saved.completed[0].best).toBe(12);
 });
-test('chapter map lists 100 levels and keeps locked boards inaccessible',async({page})=>{
+test('chapter map opens all 100 levels without changing normal progress',async({page})=>{
  await page.goto('/');await page.locator('#levelsOpen').click();
  await expect(page.locator('#chapterList section button')).toHaveCount(100);
  await expect(page.getByRole('button',{name:'Level 1, available'})).toBeEnabled();
- await expect(page.getByRole('button',{name:'Level 100, locked'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Level 100, practice'})).toBeEnabled();
+ await page.getByRole('button',{name:'Level 100, practice'}).click();
+ await expect(page.locator('#level')).toHaveText('Level 100 of 100');
+ expect(await page.evaluate(()=>localStorage.getItem('btd.web.campaign'))).toContain('"completed":[]');
+ await page.locator('#levelsOpen').click();await page.locator('#continue').click();
+ await expect(page.locator('#level')).toHaveText('Level 1 of 100');
+ await page.locator('#levelsOpen').click();
  await page.locator('#needsMedal').check();await expect(page.locator('#chapterList')).toContainText('No completed levels need a medal yet.');
 });
 test('local Levels URL refreshes and Continue restores a browser-saved route',async({page})=>{

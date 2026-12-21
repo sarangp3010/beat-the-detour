@@ -12,7 +12,7 @@ npm run dev
 
 The public game is at http://127.0.0.1:5173/, the directly accessible Campaign list is at http://127.0.0.1:5173/levels/, and the private dashboard is at http://127.0.0.1:5173/admin/. The dashboard stays closed until local credentials are set up as described in [dashboard/README.md](dashboard/README.md). All three routes use the same listener.
 
-The Campaign and Daily Detour use the boards and rules in `../app/src/`. Browser progress stays in local browser storage and resumes after a reload. BMDv1 challenge codes from the mobile game open the same bundled board revision and barricade. The public game needs no Expo server or account.
+The Campaign and Daily Detour use the boards and rules in `../app/src/`. All 100 Campaign boards are selectable on the website. Boards ahead of normal progress are marked ◇ and run as practice: they do not change saved unlocks, medals, or Continue. Daily Detour offers one map each local calendar day; its 14 distinct boards repeat in the same order every 14 days (starting with board 1 on December 13, 2026). Unfinished daily sessions remain available after the date changes. Browser progress stays in local browser storage and resumes after a reload. BMDv1 challenge codes from the mobile game open the same bundled board revision and barricade. The public game needs no Expo server or account.
 
 ## Public build and GitHub Pages
 
