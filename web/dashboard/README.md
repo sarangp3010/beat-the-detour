@@ -5,18 +5,17 @@ The combined server listens only on `127.0.0.1:5173`. It serves the public game 
 Create `.admin.local.json` at the repository root with a username and a password of at least 12 characters. The file is ignored by Git. The following setup prompts for the password without echoing it:
 
 ```sh
-cd /path/to/beat-the-detour
-python3 - <<'PY'
+cd /path/to/beat-the-detour/web
+python3 -c '
 import getpass, json, os
-username = input('Admin username: ').strip()
-password = getpass.getpass('Admin password (12+ characters): ')
+username = input("Admin username: ").strip()
+password = getpass.getpass("Admin password (12+ characters): ")
 if not username or len(password) < 12:
-    raise SystemExit('Username and a password of at least 12 characters are required.')
-fd = os.open('.admin.local.json', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-with os.fdopen(fd, 'w') as file:
-    json.dump({'username': username, 'password': password}, file)
-PY
-cd web
+    raise SystemExit("A username and a password of at least 12 characters are required.")
+fd = os.open("../.admin.local.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as file:
+    json.dump({"username": username, "password": password}, file)
+'
 npm run dev
 ```
 
