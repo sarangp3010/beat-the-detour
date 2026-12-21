@@ -23,6 +23,7 @@
 - Document any breaking changes
 
 ## Run Relevant Tests
+- Run the following checks from `app/`.
 - Execute `npm test` to run all unit tests
 - Run `npm run validate` to verify board integrity
 - Run `npm run typecheck` for TypeScript validation

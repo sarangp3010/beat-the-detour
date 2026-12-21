@@ -5,7 +5,7 @@ Beat the Detour is a mobile puzzle game built with React Native and Expo. The ga
 
 ## Current Architecture
 The project follows a modular architecture with:
-- Core game logic in `src/` directory
+- Core game logic in `app/src/` directory
 - Game modes: solo, daily, duel, and chapter-based challenges
 - TypeScript for type safety and code reliability
 - React Native components for UI rendering
@@ -21,11 +21,11 @@ The project follows a modular architecture with:
 - Game state management
 
 ## Important Modules and Dependencies
-- `src/solo.ts` - Solo game logic and level definitions
-- `src/daily.ts` - Daily challenge implementation
-- `src/chapters.ts` - Chapter-based gameplay
-- `src/game.ts` - Core game state and mechanics
-- `src/solver.ts` - Route solving algorithms
+- `app/src/solo.ts` - Solo game logic and level definitions
+- `app/src/daily.ts` - Daily challenge implementation
+- `app/src/chapters.ts` - Chapter-based gameplay
+- `app/src/game.ts` - Core game state and mechanics
+- `app/src/solver.ts` - Route solving algorithms
 - `tests/` - Unit tests for game logic and validation
 
 ## Data Flow
@@ -34,6 +34,6 @@ The project follows a modular architecture with:
 3. Game state managed through React context and hooks
 4. Validation occurs during build process to ensure board integrity
 5. Routes are validated against shortest path solutions
-The offline campaign uses src/chapters.ts for chapter boundaries and progress and src/ChapterMap.tsx for level selection and medals.
+The offline campaign uses app/src/chapters.ts for chapter boundaries and progress and app/src/ChapterMap.tsx for level selection and medals.
 
-Campaign and Daily Detour share endpoint drawing in MapView and src/draw.ts. Each accepted street uses the ordinary move action for saves and Undo.
+Campaign and Daily Detour share endpoint drawing in MapView and app/src/draw.ts. Each accepted street uses the ordinary move action for saves and Undo.

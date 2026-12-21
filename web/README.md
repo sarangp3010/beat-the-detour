@@ -1,4 +1,8 @@
-# Beat My Detour Website Design Plan
+# Beat the Detour website
+
+This folder is reserved for the future public game site and private dashboard. Implementation is planned for a later phase. The notes below preserve the original design proposal.
+
+---
 
 ## Public Game Website
 

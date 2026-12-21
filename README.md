@@ -1,8 +1,11 @@
 # Beat the Detour
 
-An offline, single-player delivery puzzle for iOS and Android. Install Node 22.18+ or 24+, then run:
+An offline, single-player delivery puzzle for iOS and Android. The mobile game lives in [app/](app/). [web/](web/) is reserved for the public site and private dashboard. All mobile paths and commands below are relative to `app/` after the initial `cd`.
+
+Install Node 22.18+ or 24+, then run:
 
 ```sh
+cd app
 npm ci
 npx expo start
 ```
@@ -58,7 +61,7 @@ The app keeps one draft per level locally. Relaunch or use Levels → Continue t
 
 The game saves the submission before the van follows your own route. Skip goes straight to results, as does Reduce Motion. Try Again starts a fresh attempt. Show Best Route reveals an example only on request. Pause, exit or switch examples where available.
 
-See [opening puzzle notes](OPENING.md) for worked examples and teaching goals.
+See [opening puzzle notes](app/OPENING.md) for worked examples and teaching goals.
 
 AsyncStorage uses the existing solo key. Array saves migrate to completed level records with stable IDs and board revisions. Unversioned scores carry forward on Level 1 and Levels 11–15. Versioned saves retain completions and unlocks. Levels 2–10, 16, 36 and 48 now have new revisions. Previous scores on these boards are excluded and previous drafts from the last release carry forward when every move is still legal. Route history is validated and replayed to restore a draft. Keep the ID sequence stable.
 
@@ -72,4 +75,4 @@ npm run validate
 
 The app reads src/levels.json offline. To rebuild it, run `node tools/generate.mjs` and repeat the checks. The development solver uses breadth-first search over intersection, deliveries, collected parcels and spent bridges on reusable roads. For single-use streets it searches trails with an undirected edge set, backtracking until the exact shortest length is proved. Hint and dead-end checks share this search and yield between batches. The same directed transitions in src/rules.ts govern gameplay, restoration and replay validation. The validator checks all eight board orientations and up to three distinct shortest routes per level. The earlier duel UI remains outside the entry point.
 
-See [private build notes](BETA.md) and the [tester walkthrough](PLAYTEST.md).
+See [private build notes](app/BETA.md) and the [tester walkthrough](app/PLAYTEST.md).

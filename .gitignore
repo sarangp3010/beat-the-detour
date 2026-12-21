@@ -1,5 +1,7 @@
 node_modules/
-.expo/
+app/.expo/
+/app/ios/
+/app/android/
 dist/
 *.log
 credentials.json
