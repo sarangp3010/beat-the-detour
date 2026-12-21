@@ -26,3 +26,11 @@ test('repository-path build opens Level 100 and today’s Daily board', async ({
   await page.locator('#dailyOpen').click();
   await expect(page.locator('#dailyChoices button').first()).toContainText(boardOn(localDate()).id);
 });
+
+test('custom 404 page provides public navigation without admin assets', async ({ page }) => {
+  await page.goto('/beat-the-detour/404.html');
+  await expect(page.getByRole('heading', { name: 'This route leads nowhere.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to game' })).toHaveAttribute('href', '/beat-the-detour/');
+  await expect(page.getByRole('link', { name: 'Choose a level' })).toHaveAttribute('href', '/beat-the-detour/levels/');
+  await expect(page.locator('#admin-note')).toBeHidden();
+});

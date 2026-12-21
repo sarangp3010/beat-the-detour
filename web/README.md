@@ -22,7 +22,7 @@ Local builds use `/` as their asset base:
 npm run build
 ```
 
-The manual Pages workflow installs `app/` and `web/` dependencies from their lockfiles, builds with `PUBLIC_BASE=/beat-the-detour/`, copies the public entry to `dist/levels/index.html`, checks the artifact, and uploads only `web/dist/`. It never packages the dashboard. To test that path locally:
+The manual Pages workflow installs `app/` and `web/` dependencies from their lockfiles, builds with `PUBLIC_BASE=/beat-the-detour/`, copies the public entry to `dist/levels/index.html`, includes a themed `404.html`, checks the artifact, and uploads only `web/dist/`. It never packages the dashboard. The public `/admin/` URL therefore shows the 404 page; use the local server for the private dashboard. To test that path locally:
 
 ```sh
 npm run test:pages

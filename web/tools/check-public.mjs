@@ -11,7 +11,7 @@ async function walk(dir, prefix = '') {
   }
 }
 await walk(root);
-assert(files.includes('index.html') && files.includes('levels/index.html'));
+assert(files.includes('index.html') && files.includes('levels/index.html') && files.includes('404.html'));
 assert(!files.some((file) => /(^|\/)(admin|dashboard)(\/|$)|admin\.local|credentials/i.test(file)));
 for (const file of files.filter((name) => /\.(html|js|css|json)$/.test(name))) {
   const content = await readFile(new URL(file, root), 'utf8');
