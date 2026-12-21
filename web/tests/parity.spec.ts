@@ -62,3 +62,11 @@ test('chapter map lists 100 levels and keeps locked boards inaccessible',async({
  await expect(page.getByRole('button',{name:'Level 100, locked'})).toBeDisabled();
  await page.locator('#needsMedal').check();await expect(page.locator('#chapterList')).toContainText('No completed levels need a medal yet.');
 });
+test('local Levels URL refreshes and Continue restores a browser-saved route',async({page})=>{
+ await page.goto('/levels/');await expect(page.locator('#levels')).toBeVisible();
+ await page.reload();await expect(page.locator('#levels')).toBeVisible();
+ await page.getByRole('button',{name:'Level 1, available'}).click();
+ await page.locator(`[data-node="${boards[0].examples[1][1]}"]`).click();
+ await page.goto('/levels/');await page.locator('#continue').click();
+ await expect(page.locator('#streets')).toHaveText('1');
+});

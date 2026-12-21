@@ -23,6 +23,11 @@ import { neighborhood } from './art.ts';
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => el<HTMLButtonElement>(id);
 const dialog = (id: string) => el<HTMLDialogElement>(id);
+const basePath=import.meta.env.BASE_URL;
+const levelsPath=basePath+'levels/';
+el<HTMLAnchorElement>('levelsOpen').href=levelsPath;
+document.querySelector<HTMLAnchorElement>('a.brand')!.href=basePath;
+document.querySelector<HTMLAnchorElement>('#result a')!.href=basePath;
 const board = el('board');
 el('art').innerHTML = neighborhood();
 document
@@ -222,9 +227,12 @@ button('undo').onclick=undo;
 button('reset').onclick=()=>{if(finishing||mode==='replay')return;if(mode==='solo')solo('reset');else if(mode==='daily')dailyAction('reset');else if(mode==='practice'&&practice){practice=practiceMove(practice,'reset');route=practice.route}else route=newRoute(map.depot);clearHint();render()};
 button('play').onclick=()=>{clearHint();mode='solo';solo('continue');start()};
 function listLevels(){const root=el('chapterList');root.replaceChildren();const needs=el<HTMLInputElement>('needsMedal').checked;for(const chapter of chapterProgress(campaign.best,false)){const visible=chapter.levels.filter(level=>!needs||level.needsMedal);if(!visible.length)continue;const sec=document.createElement('section');const title=document.createElement('h3');title.textContent=`${chapter.icon} ${chapter.name} · ${chapter.completed}/${chapter.levels.length} complete · ${chapter.medals} medals`;sec.append(title);const row=document.createElement('div');for(const level of visible){const b=document.createElement('button');b.textContent=`${level.perfect?'🏅':level.completed?'✓':level.locked?'🔒':'▶'} ${level.index+1}`;b.setAttribute('aria-label',`Level ${level.index+1}, ${level.perfect?'perfect':level.completed?'completed':level.locked?'locked':'available'}`);b.disabled=level.locked;b.onclick=()=>{clearHint();mode='solo';practice=undefined;solo({open:level.index});dialog('levels').close();replayTools.hidden=true;start()};row.append(b)}sec.append(row);root.append(sec)}if(!root.children.length)root.textContent='No completed levels need a medal yet.'}
-button('levelsOpen').onclick=()=>{listLevels();dialog('levels').showModal()};
+function openLevels(){listLevels();if(!dialog('levels').open)dialog('levels').showModal()}
+el<HTMLAnchorElement>('levelsOpen').onclick=(event)=>{event.preventDefault();if(location.pathname!==levelsPath)history.pushState({},'',levelsPath);openLevels()};
 el<HTMLInputElement>('needsMedal').onchange=listLevels;
 button('continue').onclick=()=>{clearHint();mode='solo';practice=undefined;solo('continue');dialog('levels').close();replayTools.hidden=true;start()};
+window.addEventListener('popstate',()=>{if(location.pathname===levelsPath)openLevels();else if(dialog('levels').open)dialog('levels').close()});
+if(location.pathname===levelsPath||location.pathname===levelsPath.slice(0,-1))openLevels();
 button('dailyOpen').onclick=()=>{const root=el('dailyChoices');root.replaceChildren();const today=localDate();for(const date of [today,...Object.keys(archive).filter(date=>date!==today&&unfinished(archive[date])).sort().reverse()]){const session=archive[date]??begin(date);const b=document.createElement('button');b.textContent=`${date===today?'Today’s Map':date} · ${boardOn(date).id} · ${session.phase==='done'?'View results':session.phase==='first'?'Start or resume Round 1':session.phase==='second'?'Resume Round 2':'Round 1 results'}`;b.onclick=()=>{clearHint();daily=session;mode='daily';dialog('dailyList').close();replayTools.hidden=true;start();if(session.phase==='done'||session.phase==='break'||session.phase==='finished')showDailyResult()};root.append(b)}dialog('dailyList').showModal()};
 button('hint').onclick=()=>{if(finishing||mode!=='solo'&&mode!=='practice')return;clearHint();analyze(true)};
 button('copyCode').onclick=async()=>{const field=el<HTMLTextAreaElement>('shareCode');try{await navigator.clipboard.writeText(field.value);el('copyStatus').textContent='Code copied.'}catch{field.select();el('copyStatus').textContent='Select and copy the code above.'}};

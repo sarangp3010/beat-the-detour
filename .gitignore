@@ -5,6 +5,7 @@ app/.expo/
 dist/
 *.log
 credentials.json
+.admin.local.json
 *.keystore
 *.jks
 *.p8

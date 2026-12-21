@@ -4,11 +4,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
-    "dashboard": "vite --config dashboard/vite.config.js --host 127.0.0.1 --port 5174 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "dashboard": "node dashboard/server.mjs",
+    "dev:all": "node tools/dev-all.mjs",
+    "build": "tsc --noEmit && vite build && node tools/write-levels.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:admin": "node tests/admin.mjs",
     "test:browser": "playwright test",
+    "test:pages": "PUBLIC_BASE=/beat-the-detour/ npm run build && PUBLIC_BASE=/beat-the-detour/ playwright test tests/pages.spec.ts",
+    "check:public": "node tools/check-public.mjs",
     "build:dashboard": "tsc --project dashboard/tsconfig.json --noEmit && vite build --config dashboard/vite.config.js"
   },
   "dependencies": {

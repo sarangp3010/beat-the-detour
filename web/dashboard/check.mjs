@@ -1,8 +1,13 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+const configPath=process.env.BTD_ADMIN_CONFIG??fileURLToPath(new URL('../../.admin.local.json',import.meta.url));
+const credentials=JSON.parse(await readFile(configPath,'utf8'));
 const browser=await chromium.launch({channel:'chrome'});
-const page=await browser.newPage({acceptDownloads:true});
-await page.goto('http://127.0.0.1:5174/');
+const context=await browser.newContext({acceptDownloads:true,httpCredentials:credentials});
+const page=await context.newPage();
+await page.goto('http://127.0.0.1:5174/admin/');
 assert.equal(await page.locator('#count').innerText(),'100 boards shown');
 await page.locator('#list [data-id="solo-100"]').click();
 assert.match(await page.locator('#step').innerText(),/Step 0 \/ 50/);
