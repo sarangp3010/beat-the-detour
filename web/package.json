@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "dashboard": "vite --config dashboard/vite.config.js --host 127.0.0.1 --port 5174 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "build:dashboard": "tsc --project dashboard/tsconfig.json --noEmit && vite build --config dashboard/vite.config.js"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",
