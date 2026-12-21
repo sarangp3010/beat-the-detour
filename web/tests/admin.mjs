@@ -49,23 +49,46 @@ try {
   const file = join(temp, 'admin.json');
   await writeFile(file, JSON.stringify({ username: 'admin', password }), { mode: 0o600 });
   const admin = await launch(file, await freePort());
-  const wrong = { Authorization: 'Basic ' + Buffer.from('admin:wrong').toString('base64') };
-  const right = { Authorization: 'Basic ' + Buffer.from(`admin:${password}`).toString('base64') };
+  const form = (value) => new URLSearchParams({ username: 'admin', password: value });
+  const postLogin = (base, value, extra = {}) => fetch(base + 'admin/login', {
+    method: 'POST', body: form(value), redirect: 'manual', ...extra,
+  });
+  const landing = await fetch(admin + 'admin/', { redirect: 'manual' });
+  assert.equal(landing.status, 303);
+  assert.equal(landing.headers.get('location'), '/admin/login');
+  const login = await fetch(admin + 'admin/login');
+  assert.equal(login.status, 200);
+  assert.match(await login.text(), /Beat the Detour[\s\S]*Welcome back[\s\S]*Open dashboard/);
+  assert.equal((await fetch(admin + 'admin/index.html', { redirect: 'manual' })).status, 303);
+  for (const path of ['admin/main.ts', 'admin/style.css']) {
+    assert.equal((await fetch(admin + path)).status, 401, `${path} without session`);
+  }
+  const wrong = await postLogin(admin, 'wrong');
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.headers.get('set-cookie'), null);
+  assert.match(await wrong.text(), /Username or password was incorrect/);
+  assert.equal((await postLogin(admin, password, { headers: { Origin: 'https://example.invalid' } })).status, 403);
+  const signedIn = await postLogin(admin, password);
+  assert.equal(signedIn.status, 303);
+  assert.equal(signedIn.headers.get('location'), '/admin/');
+  const cookie = signedIn.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(cookie?.startsWith('btd_admin_session='));
+  assert.match(signedIn.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  const session = { Cookie: cookie };
   for (const path of ['admin/', 'admin/index.html', 'admin/main.ts', 'admin/style.css']) {
-    assert.equal((await fetch(admin + path)).status, 401, `${path} without credentials`);
-    assert.equal((await fetch(admin + path, { headers: wrong })).status, 401, `${path} wrong credentials`);
-    const response = await fetch(admin + path, { headers: right });
-    assert.equal(response.status, 200, `${path} correct credentials`);
+    assert.equal((await fetch(admin + path, { headers: session })).status, 200, `${path} with session`);
   }
   const boardData = 'admin/@fs/' + fileURLToPath(new URL('../../app/src/levels.json', import.meta.url));
   assert.equal((await fetch(admin + boardData)).status, 401);
-  assert.equal((await fetch(admin + boardData, { headers: wrong })).status, 401);
-  assert.equal((await fetch(admin + boardData, { headers: right })).status, 200);
+  assert.equal((await fetch(admin + boardData, { headers: session })).status, 200);
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
   try {
-    const context = await browser.newContext({ httpCredentials: { username: 'admin', password } });
+    const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(admin + 'admin/');
+    await page.locator('input[name="username"]').fill('admin');
+    await page.locator('input[name="password"]').fill(password);
+    await page.getByRole('button', { name: 'Open dashboard' }).click();
     await page.locator('#count').getByText('100 boards shown').waitFor();
     await page.locator('#list [data-id="solo-100"]').click();
     assert.match(await page.locator('#step').innerText(), /Step 0 \/ 50/);
@@ -76,32 +99,44 @@ try {
     await page.locator('#duplicate').click();
     await page.locator('#validate').click();
     await page.locator('#validation').getByText(/Validated. Exact shortest route: 12 streets/).waitFor();
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
+    assert.equal((await context.request.get(admin + 'admin/main.ts', { maxRedirects: 0 })).status(), 401);
     await context.close();
   } finally {
     await browser.close();
   }
-  assert.equal((await fetch(admin + 'dashboard/main.ts', { headers: right })).status, 404);
-  assert.equal((await fetch(admin + 'admin/@fs/' + file, { headers: right })).status, 404);
+  assert.equal((await fetch(admin + 'dashboard/main.ts', { headers: session })).status, 404);
+  assert.equal((await fetch(admin + 'admin/@fs/' + file, { headers: session })).status, 404);
   const publicUrl = admin;
   for (const path of ['dashboard/index.html', 'dashboard/main.ts', '@fs/' + fileURLToPath(new URL('../dashboard/main.ts', import.meta.url))]) {
     assert.equal((await fetch(publicUrl + path)).status, 404, `${path} must stay private`);
   }
-  assert.equal((await fetch(publicUrl + 'admin/')).status, 401);
+  assert.equal((await fetch(publicUrl + 'admin/', { redirect: 'manual' })).status, 303);
   assert.equal((await fetch(publicUrl + 'levels/')).status, 200);
+  const loggedOut = await fetch(admin + 'admin/logout', { method: 'POST', headers: session, redirect: 'manual' });
+  assert.equal(loggedOut.status, 303);
+  assert.equal((await fetch(admin + 'admin/main.ts', { headers: session })).status, 401);
   await stop(children.pop());
 
   if (await Promise.all(['../dist/index.html', '../dashboard/dist/index.html'].map(async (name) => access(new URL(name, import.meta.url)).then(() => true, () => false))).then((found) => found.every(Boolean))) {
     const built = await launch(file, await freePort(), true);
     assert.equal((await fetch(built + 'levels/')).status, 200);
-    assert.equal((await fetch(built + 'admin/')).status, 401);
-    assert.equal((await fetch(built + 'admin/assets/index.js', { headers: wrong })).status, 401);
-    assert.equal((await fetch(built + 'admin/', { headers: right })).status, 200);
+    assert.equal((await fetch(built + 'admin/', { redirect: 'manual' })).status, 303);
+    assert.equal((await fetch(built + 'admin/login')).status, 200);
+    assert.equal((await fetch(built + 'admin/assets/index.js')).status, 401);
+    const builtLogin = await postLogin(built, password);
+    assert.equal(builtLogin.status, 303);
+    assert.equal((await fetch(built + 'admin/', { headers: { Cookie: builtLogin.headers.get('set-cookie').split(';')[0] } })).status, 200);
     assert.equal((await fetch(built + 'dashboard/index.html')).status, 404);
     const builtBrowser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
     try {
-      const builtContext = await builtBrowser.newContext({ httpCredentials: { username: 'admin', password } });
+      const builtContext = await builtBrowser.newContext();
       const builtPage = await builtContext.newPage();
       await builtPage.goto(built + 'admin/');
+      await builtPage.locator('input[name="username"]').fill('admin');
+      await builtPage.locator('input[name="password"]').fill(password);
+      await builtPage.getByRole('button', { name: 'Open dashboard' }).click();
       await builtPage.locator('#count').getByText('100 boards shown').waitFor();
       await builtContext.close();
     } finally {
@@ -110,7 +145,7 @@ try {
     await stop(children.pop());
     console.log('Built combined server passed: public Levels and authenticated dashboard render on one port.');
   }
-  console.log('Admin gate passed: missing, wrong and correct credentials; direct pages, assets and board data; public server isolation.');
+  console.log('Admin login passed: missing, wrong and correct credentials; session, logout, direct assets and board data; public server isolation.');
 } finally {
   await Promise.all(children.map(stop));
   await rm(temp, { recursive: true, force: true });

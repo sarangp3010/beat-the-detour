@@ -19,7 +19,7 @@ with os.fdopen(fd, "w") as file:
 npm run dev
 ```
 
-Open http://127.0.0.1:5173/admin/. Restart the server after changing credentials. To keep the credential file elsewhere, set `BTD_ADMIN_CONFIG` to its absolute path. The server does not print the password.
+Open http://127.0.0.1:5173/admin/ to use the themed sign-in page. Enter the username and password from your local file. The dashboard has a **Log out** button; its session expires after eight hours. Restart the server after changing credentials. To keep the credential file elsewhere, set `BTD_ADMIN_CONFIG` to its absolute path. The server does not print the password.
 
 The dashboard reads Campaign and Daily boards from `app/src/`. Drafts stay in memory until exported as JSON. Importing a draft does not change shipped boards. The solver distinguishes an unsolvable board from a three-second timeout.
 

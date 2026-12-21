@@ -1,9 +1,10 @@
 import { createServer as createHttpServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
+import { loginHtml } from './login.mjs';
 
 const host = '127.0.0.1';
 const port = Number(process.env.BTD_PORT || 5173);
@@ -21,14 +22,51 @@ try {
 
 const digest = (value) => createHash('sha256').update(value).digest();
 const expected = credentials ? digest(`${credentials.username}:${credentials.password}`) : null;
-function authorized(header) {
-  if (!expected || !header?.startsWith('Basic ')) return false;
-  try {
-    const supplied = Buffer.from(header.slice(6), 'base64').toString('utf8');
-    return timingSafeEqual(digest(supplied), expected);
-  } catch {
-    return false;
+const sessions = new Map();
+const cookieName = 'btd_admin_session';
+function sessionToken(req) {
+  const cookie = req.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(cookieName + '='));
+  const token = cookie?.slice(cookieName.length + 1);
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const expiry = sessions.get(token);
+  if (!expiry) return null;
+  if (expiry <= Date.now()) { sessions.delete(token); return null; }
+  return token;
+}
+function sessionCookie(req, value, maxAge) {
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return `${cookieName}=${value}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+}
+function redirect(res, location, headers = {}) {
+  res.writeHead(303, { Location: location, 'Cache-Control': 'no-store', ...headers }).end();
+}
+function showLogin(res, invalid = false) {
+  res.writeHead(invalid ? 401 : 200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    'Referrer-Policy': 'same-origin',
+  });
+  res.end(loginHtml(invalid));
+}
+async function readLogin(req) {
+  if (!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) throw Error('Invalid form');
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk.toString('utf8');
+    if (body.length > 4096) throw Error('Form too large');
   }
+  const form = new URLSearchParams(body);
+  const username = form.get('username') || '';
+  const password = form.get('password') || '';
+  if (username.length > 256 || password.length > 256) throw Error('Form too large');
+  return { username, password };
+}
+function sameOrigin(req) {
+  if (!req.headers.origin) return true;
+  try { return new URL(req.headers.origin).host === req.headers.host; }
+  catch { return false; }
 }
 function reply(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
@@ -76,8 +114,32 @@ const server = createHttpServer((req, res) => {
     return;
   }
   if (!credentials) { reply(res, 503, 'Admin unavailable: configure local credentials.'); return; }
-  if (!authorized(req.headers.authorization)) {
-    reply(res, 401, 'Authentication required.', { 'WWW-Authenticate': 'Basic realm="Beat the Detour Admin", charset="UTF-8"' });
+  if (path === '/admin/login') {
+    if (req.method === 'GET') {
+      if (sessionToken(req)) redirect(res, '/admin/');
+      else showLogin(res);
+    } else if (req.method === 'POST') {
+      if (!sameOrigin(req)) { reply(res, 403, 'Forbidden'); return; }
+      void readLogin(req).then(({ username, password }) => {
+        if (!expected || !timingSafeEqual(digest(`${username}:${password}`), expected)) { showLogin(res, true); return; }
+        const token = randomBytes(32).toString('base64url');
+        sessions.set(token, Date.now() + 8 * 60 * 60 * 1000);
+        redirect(res, '/admin/', { 'Set-Cookie': sessionCookie(req, token, 8 * 60 * 60) });
+      }).catch(() => reply(res, 400, 'Invalid login form'));
+    } else reply(res, 405, 'Method not allowed');
+    return;
+  }
+  if (path === '/admin/logout') {
+    if (req.method !== 'POST') { reply(res, 405, 'Method not allowed'); return; }
+    if (!sameOrigin(req)) { reply(res, 403, 'Forbidden'); return; }
+    const token = sessionToken(req);
+    if (token) sessions.delete(token);
+    redirect(res, '/admin/login', { 'Set-Cookie': sessionCookie(req, '', 0) });
+    return;
+  }
+  if (!sessionToken(req)) {
+    if (path === '/admin' || path === '/admin/' || path.endsWith('.html')) redirect(res, '/admin/login');
+    else reply(res, 401, 'Sign in at /admin/login.');
     return;
   }
   if (path === '/admin') { res.writeHead(308, { Location: '/admin/', 'Cache-Control': 'no-store' }).end(); return; }
