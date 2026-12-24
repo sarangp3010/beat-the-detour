@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, ScrollView, Text, View, ActivityIndicator, Share, Alert } from 'react-native';
+import { AppState, ScrollView, Text, View, ActivityIndicator, Share, Alert, Pressable } from 'react-native';
 import Storage from '@react-native-async-storage/async-storage';
 import { Board, describe } from './Board';
 import { Button, Metric, RouteControls, s, useBoardLayout } from './PlayUI';
@@ -16,11 +16,85 @@ import {
   roundMap,
   unfinished,
   updateArchive,
+  calendarKey,
+  calendarUrl,
+  activateCalendar,
+  activeCalendar,
+  dailySource,
+  monthDates,
+  shiftMonth,
+  canOpenDailyDate,
+  firstDailyDate,
   type Archive,
   type DailyAction,
   type DailySession,
+  type DailyMap,
 } from './daily';
 import { generateChallengeCode, validateChallengeCode } from './challenge';
+
+function DailyCalendar({
+  month, setMonth, today, archive, lastScheduled, onSelect,
+}: {
+  month: string;
+  setMonth: (month: string) => void;
+  today: string;
+  archive: Archive;
+  lastScheduled: string;
+  onSelect: (date: string) => void;
+}) {
+  const maxMonth = today.slice(0, 7) > lastScheduled.slice(0, 7)
+    ? today.slice(0, 7) : lastScheduled.slice(0, 7);
+  const name = new Date(month + '-01T00:00:00Z').toLocaleString(undefined, {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+  const dates = monthDates(month);
+  const calendarHeight = 30 + Math.ceil(dates.length / 7) * 54;
+  return (
+    <View style={[s.card, { gap: 10 }]}>
+      <Text style={s.kicker}>DAILY CALENDAR · UTC</Text>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" disabled={month <= firstDailyDate.slice(0, 7)} onPress={() => setMonth(shiftMonth(month, -1))} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#e1ece0', opacity: month <= firstDailyDate.slice(0, 7) ? 0.45 : 1 }}><Text style={s.bold}>‹</Text></Pressable>
+        <Text style={[s.bold, { flex: 1, textAlign: 'center' }]}>{name}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={month >= maxMonth} onPress={() => setMonth(shiftMonth(month, 1))} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#e1ece0', opacity: month >= maxMonth ? 0.45 : 1 }}><Text style={s.bold}>›</Text></Pressable>
+      </View>
+      <Text style={s.body}>● Available   ◔ In progress   ✓ Completed   🔒 Opens 00:00 UTC</Text>
+      <ScrollView horizontal style={{ height: calendarHeight, flexGrow: 0 }} showsHorizontalScrollIndicator accessibilityLabel="Daily calendar dates">
+        <View style={{ width: 350, height: calendarHeight, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' }}>
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+            <Text key={day} style={[s.bold, { width: 50, textAlign: 'center' }]}>{day}</Text>
+          ))}
+          {dates.map((date, index) => {
+            if (!date) return <View key={'blank-' + index} style={{ width: 50, height: 54 }} />;
+            const saved = archive[date];
+            const available = canOpenDailyDate(date);
+            const state = !available ? date > today ? 'future' : 'unavailable'
+              : saved?.phase === 'done' || saved?.phase === 'finished' ? 'completed'
+                : saved ? 'in progress' : 'available';
+            const symbol = state === 'completed' ? '✓' : state === 'in progress' ? '◔' : available ? '●' : '🔒';
+            return (
+              <Pressable
+                key={date}
+                accessibilityRole="button"
+                accessibilityLabel={`${date}, ${state}${available && dailySource(date) === 'offline rotation' ? ', offline rotation' : ''}`}
+                disabled={!available}
+                onPress={() => onSelect(date)}
+                style={({ pressed }) => ({
+                  width: 50, minHeight: 54, alignItems: 'center', justifyContent: 'center',
+                  borderWidth: 2, borderRadius: 10, borderColor: state === 'completed' ? '#0d766a' : state === 'in progress' ? '#a46724' : '#c4d4bb',
+                  backgroundColor: state === 'completed' ? '#e1f1e5' : state === 'in progress' ? '#fff2d5' : '#fffef7',
+                  opacity: !available || pressed ? 0.5 : 1,
+                })}
+              >
+                <Text style={s.bold}>{Number(date.slice(-2))}</Text>
+                <Text>{symbol}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
 
 function useToday() {
   const [today, setToday] = useState(() => localDate());
@@ -30,8 +104,8 @@ function useToday() {
       clearTimeout(timer);
       const now = new Date();
       setToday(localDate(now));
-      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      timer = setTimeout(refresh, midnight.getTime() - now.getTime() + 50);
+      const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+      timer = setTimeout(refresh, midnight - now.getTime() + 50);
     }
     refresh();
     const listener = AppState.addEventListener('change', (state) => {
@@ -57,6 +131,32 @@ export function Daily({ campaign }: { campaign: () => void }) {
   const [showEnterCode, setShowEnterCode] = useState(false);
   const [enteredCode, setEnteredCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
+  const [calendar, setCalendar] = useState(activeCalendar);
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  useEffect(() => { setMonth(today.slice(0, 7)); }, [today]);
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    async function load() {
+      try {
+        const cached = await Storage.getItem(calendarKey);
+        if (cached && !cancelled) setCalendar(activateCalendar(cached));
+      } catch { /* The bundled schedule remains available. */ }
+      try {
+        const response = await fetch(calendarUrl, { signal: controller.signal });
+        if (!response.ok) throw Error('Calendar unavailable');
+        const raw = await response.text();
+        if (!cancelled) {
+          setCalendar(activateCalendar(raw));
+          await Storage.setItem(calendarKey, raw);
+        }
+      } catch { /* Keep the last valid cached or bundled schedule. */ }
+      clearTimeout(timeout);
+    }
+    void load();
+    return () => { cancelled = true; controller.abort(); clearTimeout(timeout); };
+  }, []);
   useEffect(() => {
     if (archive) return;
     Storage.getItem(dailyKey)
@@ -71,7 +171,7 @@ export function Daily({ campaign }: { campaign: () => void }) {
   const round = phase === 'second' || phase === 'done' ? 2 : 1;
   const map = roundMap(session, replay ?? round);
   const { size, compact } = useBoardLayout(map);
-  const closing = phase === 'break' ? choose(boardOn(date), route) : undefined;
+  const closing = phase === 'break' ? choose(roundMap(session, 1) as DailyMap, route) : undefined;
   if (finish.pending && (phase === 'break' || phase === 'done'))
     return (
       <View style={{ flex: 1, paddingHorizontal: 16 }}>
@@ -95,7 +195,7 @@ export function Daily({ campaign }: { campaign: () => void }) {
       return;
     }
     
-    const validation = validateChallengeCode(enteredCode, today);
+    const validation = validateChallengeCode(enteredCode);
     if (!validation.valid) {
       setCodeError(validation.message || 'Invalid challenge code');
       return;
@@ -113,6 +213,7 @@ export function Daily({ campaign }: { campaign: () => void }) {
   }
 
   function select(day: string | null) {
+    if (day && !canOpenDailyDate(day)) return;
     watch(null);
     setPanning(false);
     open(day);
@@ -182,9 +283,7 @@ export function Daily({ campaign }: { campaign: () => void }) {
         ) : !active ? (
           <>
             <Text style={s.title}>Today’s Map</Text>
-            <Text style={s.kicker}>
-              {today} · MAP {Number(map.id.slice(-2))} OF 14
-            </Text>
+            <Text style={s.kicker}>{today} UTC · {map.id.toUpperCase()}</Text>
             <Text style={s.body}>
               Deliver to every house and return to ◆. Then try the same map with one street from your route
               closed.
@@ -211,6 +310,17 @@ export function Daily({ campaign }: { campaign: () => void }) {
               }
               onPress={() => select(today)}
             />
+            <DailyCalendar
+              month={month}
+              setMonth={setMonth}
+              today={today}
+              archive={archive}
+              lastScheduled={calendar.assignments.at(-1)!.date}
+              onSelect={select}
+            />
+            {dailySource(today) === 'offline rotation' && (
+              <Text style={s.body}>Today uses the offline rotation until a newer schedule is available.</Text>
+            )}
             {previous.length > 0 && <Text style={s.kicker}>UNFINISHED MAPS</Text>}
             {previous.map((old) => (
               <Button key={old.date} label={'Resume · ' + old.date} onPress={() => select(old.date)} />

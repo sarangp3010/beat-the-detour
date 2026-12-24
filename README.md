@@ -28,7 +28,7 @@ Chapter headers show completions and earned medals. Choose **Medals left** to se
 
 Tap **Daily Detour** next to Campaign to see Today’s Map. Start or resume the untimed round, visit every house and return to the depot. Submit, then choose **Play the Detour**. One street you used gets a red barricade. It is closed in both directions, including after Reset. Each round has its own optional solution replay.
 
-The map changes at **midnight on the device’s local calendar**. The same local date selects the same map on both platforms, with no network or account. Map 1 is anchored to December 13, 2026. Maps repeat every 14 calendar days, so Map 1 returns December 27. The second round depends on your submitted route. Opening a new date doesn't remove unfinished rounds. Use **Today’s Map** to switch dates and **Unfinished Maps** to resume an older session.
+Daily maps unlock at **00:00 UTC** on web, iOS, and Android. The shared calendar starts December 13, 2026; the original published dates through December 23 keep their boards. Fifty new boards run from December 24, 2026 through February 11, 2027. The calendar is bundled for offline play and published as `daily-calendar.v1.json` on the public website. Both clients cache the last valid update and use the original 14-board offline rotation only when the schedule does not cover a date. The second round depends on your submitted route. Opening a new date does not remove unfinished rounds; old attempts remain pinned to their original board revision and barricade.
 
 Map 1 example, starting from the bottom-right diamond, one tap per arrow:
 

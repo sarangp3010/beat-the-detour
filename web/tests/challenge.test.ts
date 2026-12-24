@@ -1,18 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateChallengeCode } from '../../app/src/challenge.ts';
-import { rotation, rematch, boardOn } from '../../app/src/daily.ts';
+import { rotation, catalog, rematch, boardOn, bundledCalendar } from '../../app/src/daily.ts';
 import type { Street } from '../../app/src/game.ts';
 import { openChallenge } from '../src/challenge.ts';
 
-test('all 14 Daily boards appear once per rotation and then repeat', () => {
+test('published dates stay pinned and 50 new Daily boards fill the next dates', () => {
   assert.equal(rotation.length, 14);
   assert.equal(new Set(rotation.map((board) => board.id)).size, 14);
-  const dates = Array.from({ length: 28 }, (_, offset) =>
-    new Date(Date.UTC(2026, 11, 13 + offset)).toISOString().slice(0, 10));
-  const ids = dates.map((date) => boardOn(date).id);
-  assert.deepEqual(ids.slice(0, 14), rotation.map((board) => board.id));
-  assert.deepEqual(ids.slice(14), ids.slice(0, 14));
+  assert.equal(catalog.length, 64);
+  const entries = bundledCalendar.assignments;
+  assert.equal(entries.length, 61);
+  assert.deepEqual(entries.slice(0, 11).map((entry) => entry.boardId), rotation.slice(0, 11).map((board) => board.id));
+  assert.equal(new Set(entries.slice(11).map((entry) => entry.boardId)).size, 50);
+  for (const entry of entries) assert.equal(boardOn(entry.date).revision, entry.revision);
+  assert.equal(boardOn('2027-02-12'), rotation[5]);
 });
 
 test('mobile codes reproduce the board, revision, barricade and verified score for every rematch', () => {
@@ -26,6 +28,10 @@ test('mobile codes reproduce the board, revision, barricade and verified score f
       n++;
     }
   assert.equal(n, 450);
+  const newer = catalog[63], edge = Object.keys(newer.options)[0] as Street;
+  const map = rematch(newer, edge);
+  const code = generateChallengeCode(map, edge, map.shortest, map.examples[0]);
+  assert.equal(openChallenge(code).map.id, newer.id);
 });
 test('reject wrong revision, forged scores, mismatched barriers and illegal paths', () => {
   const base = rotation[0],

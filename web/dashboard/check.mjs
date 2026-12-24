@@ -15,7 +15,7 @@ assert.equal(await page.locator('#count').innerText(),'100 boards shown');
 await page.locator('#list [data-id="solo-100"]').click();
 assert.match(await page.locator('#step').innerText(),/Step 0 \/ 50/);
 await page.locator('#next').click();assert.match(await page.locator('#step').innerText(),/Step 1 \/ 50/);
-await page.locator('#collection').selectOption('daily');assert.equal(await page.locator('#count').innerText(),'14 boards shown');
+await page.locator('#collection').selectOption('daily');assert.equal(await page.locator('#count').innerText(),'64 boards shown');
 await page.locator('#date').fill('2026-12-20');assert.match(await page.locator('#dateResult').innerText(),/daily-08/);
 await page.locator('#collection').selectOption('campaign');await page.locator('#list [data-id="solo-001"]').click();
 await page.locator('#duplicate').click();await page.locator('#validate').click();
@@ -29,5 +29,5 @@ await page.locator('#validate').click();await page.locator('#validation').getByT
 await page.locator('#f-closed').fill('11-15,14-15');
 await page.locator('#validate').click();await page.locator('#validation').getByText(/Unsolvable board/).waitFor();
 assert.equal(await page.locator('#export').isDisabled(),true);
-console.log('Dashboard verified: Level 100 replay, 100 Campaign, 14 Daily, date rotation, draft export and import.');
+console.log('Dashboard verified: Level 100 replay, 100 Campaign, 64 Daily, date rotation, draft export and import.');
 await browser.close();

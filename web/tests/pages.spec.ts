@@ -19,6 +19,9 @@ test('repository-path Levels loads and refreshes without login, then plays Level
 });
 
 test('repository-path build opens Level 100 and today’s Daily board', async ({ page }) => {
+  const calendar = await page.request.get('/beat-the-detour/daily-calendar.v1.json');
+  expect(calendar.ok()).toBe(true);
+  expect((await calendar.json()).assignments).toHaveLength(61);
   await page.goto('/beat-the-detour/levels/');
   await page.getByRole('button', { name: 'Level 100, practice' }).click();
   await expect(page.locator('#board')).toHaveAttribute('data-board', boards[99].id);

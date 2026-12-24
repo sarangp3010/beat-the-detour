@@ -1,0 +1,312 @@
+{
+  "version": 1,
+  "timezone": "UTC",
+  "publishedThrough": "2026-12-23",
+  "assignments": [
+    {
+      "date": "2026-12-13",
+      "boardId": "daily-01",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-14",
+      "boardId": "daily-02",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-15",
+      "boardId": "daily-03",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-16",
+      "boardId": "daily-04",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-17",
+      "boardId": "daily-05",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-18",
+      "boardId": "daily-06",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-19",
+      "boardId": "daily-07",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-20",
+      "boardId": "daily-08",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-21",
+      "boardId": "daily-09",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-22",
+      "boardId": "daily-10",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-23",
+      "boardId": "daily-11",
+      "revision": "1"
+    },
+    {
+      "date": "2026-12-24",
+      "boardId": "daily-15",
+      "revision": "0ed3fc009fa8899f"
+    },
+    {
+      "date": "2026-12-25",
+      "boardId": "daily-16",
+      "revision": "825a0cf7e4a3c1e3"
+    },
+    {
+      "date": "2026-12-26",
+      "boardId": "daily-17",
+      "revision": "b3abfe2b0fb67535"
+    },
+    {
+      "date": "2026-12-27",
+      "boardId": "daily-18",
+      "revision": "0d8942c55961752b"
+    },
+    {
+      "date": "2026-12-28",
+      "boardId": "daily-19",
+      "revision": "9ad75838da26b2fa"
+    },
+    {
+      "date": "2026-12-29",
+      "boardId": "daily-20",
+      "revision": "56e6a194b846cbb8"
+    },
+    {
+      "date": "2026-12-30",
+      "boardId": "daily-21",
+      "revision": "a1318be1dd573acc"
+    },
+    {
+      "date": "2026-12-31",
+      "boardId": "daily-22",
+      "revision": "9fecfecdc906d598"
+    },
+    {
+      "date": "2027-01-01",
+      "boardId": "daily-23",
+      "revision": "fdbd37ab40e1535a"
+    },
+    {
+      "date": "2027-01-02",
+      "boardId": "daily-24",
+      "revision": "324d1c05041bd924"
+    },
+    {
+      "date": "2027-01-03",
+      "boardId": "daily-25",
+      "revision": "84d34f0f62e6b438"
+    },
+    {
+      "date": "2027-01-04",
+      "boardId": "daily-26",
+      "revision": "c120569aa24a720f"
+    },
+    {
+      "date": "2027-01-05",
+      "boardId": "daily-27",
+      "revision": "27371b0bb734994d"
+    },
+    {
+      "date": "2027-01-06",
+      "boardId": "daily-28",
+      "revision": "b2a286027a194b52"
+    },
+    {
+      "date": "2027-01-07",
+      "boardId": "daily-29",
+      "revision": "99c2b28f5e2ef037"
+    },
+    {
+      "date": "2027-01-08",
+      "boardId": "daily-30",
+      "revision": "d8675f1ea51a71f1"
+    },
+    {
+      "date": "2027-01-09",
+      "boardId": "daily-31",
+      "revision": "14a0ad0994878458"
+    },
+    {
+      "date": "2027-01-10",
+      "boardId": "daily-32",
+      "revision": "53a29056c3f99971"
+    },
+    {
+      "date": "2027-01-11",
+      "boardId": "daily-33",
+      "revision": "9e10f53e3a126f9c"
+    },
+    {
+      "date": "2027-01-12",
+      "boardId": "daily-34",
+      "revision": "ff8f87040bddd7ee"
+    },
+    {
+      "date": "2027-01-13",
+      "boardId": "daily-35",
+      "revision": "331bdcb0a7d44db7"
+    },
+    {
+      "date": "2027-01-14",
+      "boardId": "daily-36",
+      "revision": "76eb98e9ff3aa9df"
+    },
+    {
+      "date": "2027-01-15",
+      "boardId": "daily-37",
+      "revision": "560d8d895fc57115"
+    },
+    {
+      "date": "2027-01-16",
+      "boardId": "daily-38",
+      "revision": "b303b96965e7b8ba"
+    },
+    {
+      "date": "2027-01-17",
+      "boardId": "daily-39",
+      "revision": "82a1d920c13d9b55"
+    },
+    {
+      "date": "2027-01-18",
+      "boardId": "daily-40",
+      "revision": "cf6255564bb59065"
+    },
+    {
+      "date": "2027-01-19",
+      "boardId": "daily-41",
+      "revision": "f5e2b8fe4a4a701f"
+    },
+    {
+      "date": "2027-01-20",
+      "boardId": "daily-42",
+      "revision": "090174055c21e1d8"
+    },
+    {
+      "date": "2027-01-21",
+      "boardId": "daily-43",
+      "revision": "1ed25e386dc15751"
+    },
+    {
+      "date": "2027-01-22",
+      "boardId": "daily-44",
+      "revision": "f320c14d43da2259"
+    },
+    {
+      "date": "2027-01-23",
+      "boardId": "daily-45",
+      "revision": "bb0f91294662e683"
+    },
+    {
+      "date": "2027-01-24",
+      "boardId": "daily-46",
+      "revision": "e2c2b3fccc6e02f3"
+    },
+    {
+      "date": "2027-01-25",
+      "boardId": "daily-47",
+      "revision": "441a5acca89f46fc"
+    },
+    {
+      "date": "2027-01-26",
+      "boardId": "daily-48",
+      "revision": "c4a9090d8d613313"
+    },
+    {
+      "date": "2027-01-27",
+      "boardId": "daily-49",
+      "revision": "a1bbb31805d2ea24"
+    },
+    {
+      "date": "2027-01-28",
+      "boardId": "daily-50",
+      "revision": "5fd48b59067d7955"
+    },
+    {
+      "date": "2027-01-29",
+      "boardId": "daily-51",
+      "revision": "a9dd18e3054951fb"
+    },
+    {
+      "date": "2027-01-30",
+      "boardId": "daily-52",
+      "revision": "476f817ab2a5961b"
+    },
+    {
+      "date": "2027-01-31",
+      "boardId": "daily-53",
+      "revision": "590ac637540024bf"
+    },
+    {
+      "date": "2027-02-01",
+      "boardId": "daily-54",
+      "revision": "c13c0b11eb033151"
+    },
+    {
+      "date": "2027-02-02",
+      "boardId": "daily-55",
+      "revision": "c58c2d3d40bc5cab"
+    },
+    {
+      "date": "2027-02-03",
+      "boardId": "daily-56",
+      "revision": "1e540040de78da60"
+    },
+    {
+      "date": "2027-02-04",
+      "boardId": "daily-57",
+      "revision": "bc03646646bb1440"
+    },
+    {
+      "date": "2027-02-05",
+      "boardId": "daily-58",
+      "revision": "1d12c1b162e9f90d"
+    },
+    {
+      "date": "2027-02-06",
+      "boardId": "daily-59",
+      "revision": "77d13b7ccefe9f32"
+    },
+    {
+      "date": "2027-02-07",
+      "boardId": "daily-60",
+      "revision": "c38778280056ab58"
+    },
+    {
+      "date": "2027-02-08",
+      "boardId": "daily-61",
+      "revision": "96558dff6c5d701d"
+    },
+    {
+      "date": "2027-02-09",
+      "boardId": "daily-62",
+      "revision": "f121b226bd7e922f"
+    },
+    {
+      "date": "2027-02-10",
+      "boardId": "daily-63",
+      "revision": "3bf0db725de706c0"
+    },
+    {
+      "date": "2027-02-11",
+      "boardId": "daily-64",
+      "revision": "f82f18455f871b7c"
+    }
+  ]
+}

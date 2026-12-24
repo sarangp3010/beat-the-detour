@@ -1,7 +1,7 @@
 import './style.css';
 import {boards,score,play,decode,encode,type Session,type Action,type MapData} from '../../app/src/solo.ts';
 import {chapterProgress} from '../../app/src/chapters.ts';
-import {begin,advanceDaily,roundMap,boardOn,choose,localDate,readDaily,unfinished,type DailySession,type Archive} from '../../app/src/daily.ts';
+import {begin,advanceDaily,roundMap,boardOn,choose,localDate,readDaily,unfinished,calendarKey,activateCalendar,activeCalendar,dailySource,monthDates,shiftMonth,canOpenDailyDate,firstDailyDate,type DailySession,type Archive,type DailyMap} from '../../app/src/daily.ts';
 import {findHint} from '../../app/src/hint.ts';
 import {branch,practiceMove,type Practice} from '../../app/src/practice.ts';
 import {
@@ -43,6 +43,14 @@ button('challenge').onclick = () => {
 let campaign:Session;try{campaign=decode(localStorage.getItem('btd.web.campaign'))}catch{campaign=decode(null)}
 if(campaign.best.length||campaign.route.length>1)button('play').lastChild!.textContent='Continue';
 let archive:Archive;try{archive=readDaily(localStorage.getItem('btd.web.daily'))}catch{archive={}}
+try{const cached=localStorage.getItem(calendarKey);if(cached)activateCalendar(cached)}catch{ /* Bundled calendar remains available offline. */ }
+let dailyMonth=localDate().slice(0,7);
+fetch(basePath+'daily-calendar.v1.json',{cache:'no-store'}).then(async response=>{
+ if(!response.ok)throw Error('Calendar unavailable');
+ const raw=await response.text();activateCalendar(raw);
+ try{localStorage.setItem(calendarKey,raw)}catch{ /* Bundled copy still works. */ }
+ if(dialog('dailyList').open)listDailyDates();
+}).catch(()=>{ /* Keep the last valid cached or bundled calendar. */ });
 let daily:DailySession|undefined,mode:'solo'|'daily'|'challenge'|'practice'|'replay'='solo';
 let practice:Practice|undefined,replayRoute:Route|undefined,replayStep=0,compareRoutes:Route[]=[];
 let replayOptions:Route[]=[];
@@ -235,7 +243,45 @@ el<HTMLInputElement>('needsMedal').onchange=listLevels;
 button('continue').onclick=()=>{clearHint();mode='solo';practice=undefined;solo('continue');dialog('levels').close();replayTools.hidden=true;start()};
 window.addEventListener('popstate',()=>{if(location.pathname===levelsPath)openLevels();else if(dialog('levels').open)dialog('levels').close()});
 if(location.pathname===levelsPath||location.pathname===levelsPath.slice(0,-1))openLevels();
-button('dailyOpen').onclick=()=>{const root=el('dailyChoices');root.replaceChildren();const today=localDate();for(const date of [today,...Object.keys(archive).filter(date=>date!==today&&unfinished(archive[date])).sort().reverse()]){const session=archive[date]??begin(date);const b=document.createElement('button');b.textContent=`${date===today?'Today’s Map':date} · ${boardOn(date).id} · ${session.phase==='done'?'View results':session.phase==='first'?'Start or resume Round 1':session.phase==='second'?'Resume Round 2':'Round 1 results'}`;b.onclick=()=>{clearHint();daily=session;mode='daily';dialog('dailyList').close();replayTools.hidden=true;start();if(session.phase==='done'||session.phase==='break'||session.phase==='finished')showDailyResult()};root.append(b)}dialog('dailyList').showModal()};
+function openDailyDate(date:string){
+ if(!canOpenDailyDate(date))return;
+ clearHint();daily=archive[date]??begin(date);archive[date]=daily;mode='daily';
+ dialog('dailyList').close();replayTools.hidden=true;store();start();
+ if(daily.phase==='done'||daily.phase==='break'||daily.phase==='finished')showDailyResult();
+}
+function listDailyDates(){
+ const root=el('dailyChoices');root.replaceChildren();const today=localDate();
+ const todayButton=document.createElement('button');todayButton.className='daily-today';
+ const current=archive[today];
+ todayButton.textContent=`Today’s Map · ${boardOn(today).id} · ${current?.phase==='done'||current?.phase==='finished'?'View results':current?'Resume':'Start'}`;
+ todayButton.onclick=()=>openDailyDate(today);root.append(todayButton);
+ const older=Object.values(archive).filter(item=>item.date!==today&&unfinished(item)).sort((a,b)=>b.date.localeCompare(a.date));
+ if(older.length){const heading=document.createElement('p');heading.textContent='Unfinished maps';root.append(heading);for(const item of older){const b=document.createElement('button');b.textContent=`Resume ${item.date} · ${item.id}`;b.onclick=()=>openDailyDate(item.date);root.append(b)}}
+ const nav=document.createElement('div');nav.className='daily-month-nav';
+ const prev=document.createElement('button');prev.textContent='← Previous month';prev.disabled=dailyMonth<=firstDailyDate.slice(0,7);prev.onclick=()=>{dailyMonth=shiftMonth(dailyMonth,-1);listDailyDates()};
+ const maxMonth=[today.slice(0,7),activeCalendar().assignments.at(-1)!.date.slice(0,7)].sort().at(-1)!;
+ const next=document.createElement('button');next.textContent='Next month →';next.disabled=dailyMonth>=maxMonth;next.onclick=()=>{dailyMonth=shiftMonth(dailyMonth,1);listDailyDates()};
+ const label=document.createElement('strong');label.textContent=new Date(dailyMonth+'-01T00:00:00Z').toLocaleString(undefined,{month:'long',year:'numeric',timeZone:'UTC'});
+ nav.append(prev,label,next);root.append(nav);
+ const legend=document.createElement('p');legend.className='daily-legend';legend.textContent='● Available  ◔ In progress  ✓ Completed  🔒 Opens 00:00 UTC';root.append(legend);
+ const grid=document.createElement('div');grid.className='daily-grid';
+ for(const name of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']){const span=document.createElement('span');span.className='daily-weekday';span.textContent=name;grid.append(span)}
+ for(const date of monthDates(dailyMonth)){
+  if(!date){grid.append(document.createElement('span'));continue}
+  const old=archive[date],future=date>today,available=canOpenDailyDate(date);
+  const state=!available?future?'future':'unavailable':old?.phase==='done'||old?.phase==='finished'?'completed':old?'in progress':'available';
+  const symbol=state==='completed'?'✓':state==='in progress'?'◔':available?'●':'🔒';
+  const cell=document.createElement('button');cell.className='daily-day';cell.dataset.state=state;cell.dataset.date=date;
+  cell.setAttribute('aria-label',`${date}, ${state}${available&&dailySource(date)==='offline rotation'?', offline rotation':''}`);
+  cell.innerHTML=`<span>${Number(date.slice(-2))}</span><small aria-hidden="true">${symbol}</small>`;
+  cell.disabled=!available;cell.onclick=()=>openDailyDate(date);grid.append(cell);
+ }
+ root.append(grid);
+ if(dailySource(today)==='offline rotation'){const note=document.createElement('p');note.textContent='Today uses the offline rotation until a newer schedule is available.';root.append(note)}
+}
+button('dailyOpen').onclick=()=>{dailyMonth=localDate().slice(0,7);listDailyDates();dialog('dailyList').showModal()};
+function refreshAtUtcMidnight(){const now=Date.now(),next=Math.floor(now/86400000+1)*86400000;setTimeout(()=>{if(dialog('dailyList').open){dailyMonth=localDate().slice(0,7);listDailyDates()}refreshAtUtcMidnight()},Math.max(50,next-now+50))}
+refreshAtUtcMidnight();
 button('hint').onclick=()=>{if(finishing||mode!=='solo'&&mode!=='practice')return;clearHint();analyze(true)};
 button('copyCode').onclick=async()=>{const field=el<HTMLTextAreaElement>('shareCode');try{await navigator.clipboard.writeText(field.value);el('copyStatus').textContent='Code copied.'}catch{field.select();el('copyStatus').textContent='Select and copy the code above.'}};
 el('entry').querySelector('form')!.onsubmit = (e) => {
@@ -254,7 +300,7 @@ let replayPractice=false;
 let replayTimer:number|undefined,replayPlaying=true;
 function launchReplay(options:Route[],practise:boolean,comparison=false){if(!options.length)return;clearHint();replayReturn={mode:mode as 'solo'|'daily'|'challenge',map,route};compareRoutes=comparison?options:[];replayOptions=options;replayRoute=options[0];replayStep=0;replayPlaying=true;replayPractice=practise;dialog('result').close();showReplay()}
 function showReplay(){if(!replayRoute)return;clearTimeout(replayTimer);const entering=mode!=='replay';mode='replay';route=replayRoute.slice(0,replayStep+1);if(entering)start();else render();el('replayStatus').textContent=`${compareRoutes.length?(replayRoute===compareRoutes[0]?'Previous Best':'New Best'):(replayOptions.length>1?'One of the shortest routes':'Shortest route')} · Step ${replayStep}/${replayRoute.length-1} · ${inspect(map,route)!.delivered.length}/${map.houses.length} houses`;replayTools.hidden=false;button('switchRoute').hidden=replayOptions.length<2;button('switchRoute').textContent=compareRoutes.length?(replayRoute===compareRoutes[0]?'New Best':'Previous Best'):'Another Best Route';button('practice').hidden=!replayPractice;button('playPause').textContent=replayStep===replayRoute.length-1?'Watch Again':replayPlaying?'Pause':'Play';if(replayPlaying&&replayStep<replayRoute.length-1)replayTimer=window.setTimeout(()=>{replayStep++;showReplay()},replayStep?480:850)}
-function showDailyResult(){if(!daily)return;el('resultExtra').replaceChildren();el('outcome').textContent=daily.phase==='break'?'Round 1 complete':'Daily Detour complete';el('score').textContent=`Round 1: ${daily.scores[0]} streets · Shortest: ${roundMap(daily,1).shortest}`;el('target').textContent=daily.phase==='done'?`Round 2: ${daily.scores[1]} streets · Shortest: ${roundMap(daily,2).shortest}`:daily.phase==='break'?`A street from your route will close in both directions.`:'';button('again').hidden=true;for(const round of (daily.phase==='done'?[1,2]:[1]) as (1|2)[]){addResultAction(`Show Best Route · Round ${round}`,()=>{const selected=roundMap(daily!,round);map=selected;launchReplay([...selected.examples],false)})}if(daily.phase==='break'){const edge=choose(boardOn(daily.date),daily.route);if(edge){el('target').textContent=`Street ${edge} from your route closes in both directions. Find another way.`;addResultAction('Play the Detour',()=>{dialog('result').close();dailyAction('detour');start()})}else addResultAction('Finish Daily Detour',()=>{dialog('result').close();dailyAction('finish');showDailyResult()})}else if(daily.phase==='done'&&daily.closure){addResultAction('Challenge a Friend',()=>{el<HTMLTextAreaElement>('shareCode').value=generateChallengeCode(roundMap(daily!,2),daily!.closure!,daily!.scores[1],daily!.route);el('copyStatus').textContent='';dialog('share').showModal()})}dialog('result').showModal()}
+function showDailyResult(){if(!daily)return;el('resultExtra').replaceChildren();el('outcome').textContent=daily.phase==='break'?'Round 1 complete':'Daily Detour complete';el('score').textContent=`Round 1: ${daily.scores[0]} streets · Shortest: ${roundMap(daily,1).shortest}`;el('target').textContent=daily.phase==='done'?`Round 2: ${daily.scores[1]} streets · Shortest: ${roundMap(daily,2).shortest}`:daily.phase==='break'?`A street from your route will close in both directions.`:'';button('again').hidden=true;for(const round of (daily.phase==='done'?[1,2]:[1]) as (1|2)[]){addResultAction(`Show Best Route · Round ${round}`,()=>{const selected=roundMap(daily!,round);map=selected;launchReplay([...selected.examples],false)})}if(daily.phase==='break'){const edge=choose(roundMap(daily,1) as DailyMap,daily.route);if(edge){el('target').textContent=`Street ${edge} from your route closes in both directions. Find another way.`;addResultAction('Play the Detour',()=>{dialog('result').close();dailyAction('detour');start()})}else addResultAction('Finish Daily Detour',()=>{dialog('result').close();dailyAction('finish');showDailyResult()})}else if(daily.phase==='done'&&daily.closure){addResultAction('Challenge a Friend',()=>{el<HTMLTextAreaElement>('shareCode').value=generateChallengeCode(roundMap(daily!,2),daily!.closure!,daily!.scores[1],daily!.route);el('copyStatus').textContent='';dialog('share').showModal()})}dialog('result').showModal()}
 function resultActions(){el('resultExtra').replaceChildren();button('again').hidden=mode==='practice';if(mode==='solo'){if(campaign.index<99)addResultAction('Next Level',()=>{dialog('result').close();clearHint();solo('next');start()});addResultAction('Show Best Route',()=>launchReplay([...map.examples],true));if(campaign.improvement){const {previous,route:old}=campaign.improvement;const current=score(map,route)!;const p=document.createElement('p');p.textContent=`Previous best: ${previous} · New best: ${current} · ${previous-current} streets saved`;el('resultExtra').prepend(p);if(old)addResultAction('Compare Routes',()=>launchReplay([old,route],true,true))}}else if(mode==='practice'){addResultAction('Back to Replay',()=>{dialog('result').close();practice=undefined;showReplay()});addResultAction('Try From Start',()=>{dialog('result').close();practice=undefined;replayTools.hidden=true;mode='solo';solo('replay');start()})}}
 button('submit').onclick=()=>{const total=score(map,route);if(total===null||mode==='replay'||finishing)return;clearHint();if(mode==='solo')solo('submit');else if(mode==='daily'){dailyAction('submit');showDailyResult();return}else if(mode==='practice'&&practice){practice=practiceMove(practice,'submit');practiceTools.hidden=true}el('outcome').textContent=total===map.shortest?'Perfect route!':'Deliveries complete!';el('score').textContent=`${total} streets · Shortest: ${map.shortest}`;el('target').textContent=mode==='solo'?`Personal best: ${campaign.best[campaign.index]}${campaign.best[campaign.index]===map.shortest?' · 🏅 Perfect Route Medal':''}${campaign.improvement?` · ${campaign.improvement.previous-total} streets saved`:''}`:mode==='practice'?'Practice only · progress unchanged':challenge?`Target to beat: ${challenge.targetScore}`:'';resultActions();if(mode==='solo')animateFinish(route,()=>dialog('result').showModal());else dialog('result').showModal()};
 button('again').onclick=()=>{dialog('result').close();if(mode==='solo')solo('replay');else route=newRoute(map.depot);clearHint();start()};

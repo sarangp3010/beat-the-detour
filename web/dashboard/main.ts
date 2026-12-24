@@ -1,12 +1,12 @@
 import './style.css';
 import {boards,score,type MapData} from '../../app/src/solo.ts';
-import {rotation,boardOn,localDate} from '../../app/src/daily.ts';
+import {catalog,boardOn,localDate} from '../../app/src/daily.ts';
 import {street,endpoints,grid,type Street,type Route} from '../../app/src/game.ts';
 import {inspect} from '../../app/src/rules.ts';
 import {shortestPaths} from '../../app/src/solver.ts';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const select=(id:string)=>$<HTMLSelectElement>(id), button=(id:string)=>$<HTMLButtonElement>(id);
-const sources=[boards,rotation] as const;
+const sources=[boards,catalog] as const;
 let selected:MapData=boards[0],draft:MapData|null=null,examples:readonly Route[]=selected.examples,example=0,step=0,valid=false;
 const parseNums=(v:string)=>v.trim()?v.split(',').map(x=>Number(x.trim())):[];
 const parseEdges=(v:string)=>v.trim()?v.split(',').map(x=>x.trim() as Street):[];

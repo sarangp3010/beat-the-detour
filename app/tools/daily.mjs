@@ -1,7 +1,9 @@
 import {writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {grid} from '../src/game.ts';
-import {examples} from './solver.mjs';
+import {examples,canonical,solve} from './solver.mjs';
 import {withClosure} from '../src/closure.ts';
+import campaign from '../src/levels.json' with {type:'json'};
 
 const designs=[
  [4,[0,1,3,12]],
@@ -33,4 +35,54 @@ const daily=designs.map(([n,houses,extra],i)=>{
  }
  return {...board,...solutions(board),options};
 });
+// A fixed seed and fixed acceptance rules make this a reproducible authoring
+// step. The first 14 records above are never regenerated with new IDs/revisions.
+let seed=0x5eed2026;
+function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function pick(list){return list[Math.floor(random()*list.length)]}
+function sample(list,count){const copy=[...list],result=[];while(result.length<count&&copy.length){result.push(copy.splice(Math.floor(random()*copy.length),1)[0])}return result}
+const seen=new Set([...campaign,...daily].map(canonical));
+const themes=[
+ {n:4,h:3,c:1}, {n:4,h:4,c:2}, {n:5,h:3,c:2},
+ {n:5,h:4,c:2,oneWay:true}, {n:4,h:3,c:1,parcel:true},
+ {n:5,h:4,c:2,bridge:true}, {n:5,h:4,c:3,parcel:true,oneWay:true},
+ {n:4,h:4,c:2,bridge:true}, {n:5,h:5,c:3,oneWay:true},
+ {n:5,h:4,c:2,parcel:true,bridge:true},
+];
+for(let i=0;i<50;i++){
+ const theme=themes[i%themes.length];
+ let accepted=false;
+ const reasons={duplicate:0,first:0,direction:0,parcel:0,bridge:0,options:0,allClosed:0};
+ for(let attempt=0;attempt<3000&&!accepted;attempt++){
+  const n=theme.n,streets=grid(n,n),nodes=Array.from({length:n*n},(_,j)=>j);
+  const depot=pick([0,n-1,n*(n-1),n*n-1]);
+  const houses=sample(nodes.filter(j=>j!==depot),theme.h).sort((a,b)=>a-b);
+  const closed=sample(streets,theme.c).sort();
+  const open=streets.filter(edge=>!closed.includes(edge));
+  const directed=theme.oneWay?pick(open):undefined;
+  const [from,to]=directed?.split('-').map(Number)??[];
+  const oneWay=directed?(random()<.5?[from,to]:[to,from]):undefined;
+  const bridge=theme.bridge?pick(open.filter(edge=>edge!==directed)):undefined;
+  const pickup=theme.parcel?pick(nodes.filter(j=>j!==depot&&!houses.includes(j))):undefined;
+  const parcels=pickup===undefined?undefined:[[pickup,pick(houses)]];
+  const id='daily-'+String(i+15).padStart(2,'0');
+  const shape={rows:n,columns:n,depot,streets,houses,closed,...(oneWay?{oneWay:[oneWay]}:{}),...(bridge?{bridges:[bridge]}:{}),...(parcels?{parcels}:{})};
+  const key=canonical(shape);
+  if(seen.has(key)){reasons.duplicate++;continue}
+  const first=solutions(shape);
+  if(!first||first.shortest<8||first.shortest>25){reasons.first++;continue}
+  if(theme.oneWay&&!first.examples.some(path=>path.some((node,j)=>j>0&&node===oneWay[1]&&path[j-1]===oneWay[0]))){reasons.direction++;continue}
+  if(theme.parcel&&solve({...shape,parcels:[]})?.length===first.shortest+1){reasons.parcel++;continue}
+  if(theme.bridge&&!first.examples.some(path=>path.some((node,j)=>j>0&&bridge===`${Math.min(node,path[j-1])}-${Math.max(node,path[j-1])}`))){reasons.bridge++;continue}
+  const options={};
+  for(const edge of open){const result=solutions(withClosure(shape,edge));if(result)options[edge]=result}
+  if(!Object.keys(options).length||first.examples.some(path=>!path.some((node,j)=>j>0&&options[`${Math.min(node,path[j-1])}-${Math.max(node,path[j-1])}`]))){reasons.options++;continue}
+  if(solve({...shape,closed:[...closed,...Object.keys(options)]})){reasons.allClosed++;continue}
+  const revision=createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0,16);
+  daily.push({id,revision,...shape,...first,options});
+  seen.add(key);
+  accepted=true;
+ }
+ if(!accepted)throw Error('Could not generate '+(i+15)+' '+JSON.stringify(reasons));
+}
 writeFileSync(new URL('../src/daily.json',import.meta.url),'[\n'+daily.map(m=>JSON.stringify(m)).join(',\n')+'\n]\n');

@@ -1,4 +1,5 @@
-import { boardOn } from './daily.ts';
+import { findDailyBoard, rematch } from './daily.ts';
+import { score } from './solo.ts';
 import type { Route, Street } from './game.ts';
 import type { MapData } from './solo.ts';
 
@@ -68,7 +69,8 @@ export function parseChallengeCode(code: string): ChallengeCodeData | null {
   }
 }
 
-export function validateChallengeCode(code: string, currentDate: string): { valid: boolean; message?: string } {
+export function validateChallengeCode(input: string): { valid: boolean; message?: string } {
+  const code = input.trim().split('Use code: ').at(-1)!.trim();
   const parsed = parseChallengeCode(code);
   
   if (!parsed) {
@@ -78,31 +80,23 @@ export function validateChallengeCode(code: string, currentDate: string): { vali
     };
   }
   
-  // Check if this is a valid board for today
-  const todayMap = boardOn(currentDate);
-  
-  if (parsed.boardId !== todayMap.id) {
+  const base = findDailyBoard(parsed.boardId, parsed.revision);
+  if (!base) {
     return { 
       valid: false, 
-      message: 'This challenge is for a different map. Please check the code or try again later.' 
+      message: 'This board or revision is unavailable.'
     };
   }
-  
-  // Check revision
-  if (parsed.revision !== todayMap.revision) {
+  if (!base.options[parsed.closedStreet]) {
     return { 
       valid: false, 
-      message: 'This challenge is for an outdated version of this map. Please ask your friend to generate a new code.' 
+      message: 'The barricade does not match this board.'
     };
   }
-  
-  // Check if the closed street is valid
-  if (!todayMap.options[parsed.closedStreet]) {
-    return { 
-      valid: false, 
-      message: 'The barricade in this challenge is no longer active. Please ask your friend to create a new challenge.' 
-    };
-  }
+  const map = rematch(base, parsed.closedStreet);
+  if (generateChallengeCode(map, parsed.closedStreet, parsed.targetScore, parsed.route) !== code ||
+      score(map, parsed.route) !== parsed.targetScore)
+    return { valid: false, message: 'The route or score does not match this detour.' };
   
   return { valid: true };
 }

@@ -93,7 +93,7 @@ try {
     await page.locator('#list [data-id="solo-100"]').click();
     assert.match(await page.locator('#step').innerText(), /Step 0 \/ 50/);
     await page.locator('#collection').selectOption('daily');
-    assert.equal(await page.locator('#count').innerText(), '14 boards shown');
+    assert.equal(await page.locator('#count').innerText(), '64 boards shown');
     await page.locator('#collection').selectOption('campaign');
     await page.locator('#list [data-id="solo-001"]').click();
     await page.locator('#duplicate').click();

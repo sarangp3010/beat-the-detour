@@ -35,6 +35,33 @@ test('daily detour survives reload in both rounds and uses the rematch optimum',
  await page.getByRole('button',{name:'Show Best Route · Round 1'}).click();await expect(page.locator('#board')).toHaveAttribute('data-board',base.id);await page.locator('#exitReplay').click();
  await page.getByRole('button',{name:'Show Best Route · Round 2'}).click();await expect(page.locator('#board').locator(`[data-barrier="${edge}"]`)).toHaveCount(1);
 });
+test('Daily calendar opens an old board, resumes it, and browses months with future days locked',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-23T12:00:00Z')});
+ await page.goto('/');await page.locator('#dailyOpen').click();
+ await expect(page.locator('.daily-month-nav strong')).toHaveText('December 2026');
+ await expect(page.locator('[data-date="2026-12-24"]')).toBeDisabled();
+ await page.getByRole('button',{name:'Next month →'}).click();
+ await expect(page.locator('.daily-month-nav strong')).toHaveText('January 2027');
+ await page.getByRole('button',{name:'← Previous month'}).click();
+ await page.locator('[data-date="2026-12-13"]').click();
+ await expect(page.locator('#board')).toHaveAttribute('data-board','daily-01');
+ await page.locator('[data-node="14"]').click();
+ await page.reload();await page.locator('#dailyOpen').click();
+ await expect(page.locator('[data-date="2026-12-13"]')).toHaveAttribute('data-state','in progress');
+ await page.locator('[data-date="2026-12-13"]').click();
+ await expect(page.locator('#streets')).toHaveText('1');
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('btd.web.daily')!));
+ expect(saved['2026-12-13']).toMatchObject({id:'daily-01',revision:'1',route:[15,14]});
+});
+test('Daily calendar starts offline and ignores a damaged downloaded schedule',async({page})=>{
+ await page.route('**/daily-calendar.v1.json',route=>route.abort());
+ await page.goto('/');await page.locator('#dailyOpen').click();
+ await expect(page.locator('.daily-today')).toContainText(boardOn(localDate()).id);
+ await page.unroute('**/daily-calendar.v1.json');
+ await page.route('**/daily-calendar.v1.json',route=>route.fulfill({status:200,contentType:'application/json',body:'{"version":1,"timezone":"UTC","assignments":[]}'}));
+ await page.reload();await page.locator('#dailyOpen').click();
+ await expect(page.locator('.daily-today')).toContainText(boardOn(localDate()).id);
+});
 test('hint does not move, and zoomed late board pans without drawing',async({page})=>{
  const seeded=resume(boards.slice(0,99).map(b=>b.shortest));
  await page.addInitScript(value=>localStorage.setItem('btd.web.campaign',value),encode(seeded));await page.goto('/');await page.locator('#play').click();

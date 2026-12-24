@@ -632,4 +632,20 @@ textarea {
   }
 }
 #levels{width:min(96%,820px);max-height:86vh;overflow:auto}#chapterList{display:grid;gap:12px}#chapterList section{background:#eff3e5;border-radius:12px;padding:12px}#chapterList h3{margin:0 0 5px}#chapterList section>div{display:flex;flex-wrap:wrap;gap:6px}#chapterList button{background:#fff;min-width:62px;border:1px solid #b8c9b4}#chapterList button:disabled{opacity:.55}#resultExtra{display:grid;gap:8px;margin:12px 0}#resultExtra button{border:1px solid #aac4b0}#replayTools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:center;margin:5px auto;max-width:500px}#replayTools button{background:#fff;border:1px solid #b8c9b4}#replayStatus{text-align:center;font-weight:900}#game:has(#replayTools:not([hidden])) #submit{display:none}
+#dailyList{width:min(96%,650px);max-height:88vh;overflow:auto}
+#dailyChoices{display:grid;gap:10px}
+#dailyChoices>button{background:#fffef7;border:2px solid var(--edge);text-align:left;justify-content:flex-start}
+#dailyChoices>.daily-today{background:var(--teal);color:white;border-color:var(--teal);font-weight:950}
+.daily-month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}
+.daily-month-nav button{background:#eff3e5;border:1px solid var(--edge);font-size:15px;padding:8px 10px}
+.daily-month-nav strong{font:600 22px var(--title)}
+.daily-legend{font-size:14px;margin:0}
+.daily-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.daily-weekday{text-align:center;font-size:13px;font-weight:900}
+.daily-day{min-width:0;min-height:55px;padding:3px!important;display:grid;gap:0;align-content:center;border:2px solid var(--edge);border-radius:12px;background:#fffef7}
+.daily-day span{font-size:17px;line-height:1.1}.daily-day small{font-size:16px;line-height:1.1}
+.daily-day[data-state="completed"]{border-color:#0d766a;background:#e1f1e5}
+.daily-day[data-state="in progress"]{border-color:#a46724;background:#fff2d5}
+.daily-day:disabled{opacity:.55;cursor:default}
+@media(max-width:390px){.daily-month-nav button{min-height:44px;font-size:13px}.daily-day{min-height:52px}}
 @media(max-width:740px){#game .tools,#game #submit{flex-shrink:0}#game #submit{margin-top:10px}}
