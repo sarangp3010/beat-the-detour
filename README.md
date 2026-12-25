@@ -40,6 +40,10 @@ Development uses `node tools/daily.mjs` to build src/daily.json separately from 
 
 The local daily save uses its own AsyncStorage key and records sessions by date, with board ID, phase, routes, scores and barricade. Campaign storage is unchanged.
 
+## Detour Rush
+
+Choose **Detour Rush** on web or mobile. Pick a 1-, 3-, or 5-minute run and Steady (overall clock), Fast (45 seconds per map), or Sprint (25 seconds per map). The defaults are 3 minutes and Steady. A three-second countdown starts once the first board is visible. Solve maps with the usual tap, drag, Undo, Reset, and Submit controls, or use Skip Map. Each solve earns one point and any shortest route earns a bonus point. Rush uses a curated 24-board pool shuffled within three difficulty tiers and never repeats a map in one run. It saves only the best score for each duration and pace combination under `beat-the-detour.rush-best.v1`; Campaign and Daily saves are separate. Deadlines continue while the app or tab is in the background.
+
 ## Road rules
 
 - Level 16 introduces arrows. Travel only in the direction shown.

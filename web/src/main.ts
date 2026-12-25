@@ -18,6 +18,7 @@ import { inspect, rejection } from '../../app/src/rules.ts';
 import { startStroke } from '../../app/src/draw.ts';
 import { openChallenge } from './challenge.ts';
 import { generateChallengeCode } from '../../app/src/challenge.ts';
+import { advanceRush, createRush, readRushBests, reconcileRush, rushBestKey, rushBoard, rushKey, rushRemaining, saveRushBest, type RushState, type RushSettings, type RushAction } from '../../app/src/rush.ts';
 import { neighborhood } from './art.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -51,7 +52,50 @@ fetch(basePath+'daily-calendar.v1.json',{cache:'no-store'}).then(async response=
  try{localStorage.setItem(calendarKey,raw)}catch{ /* Bundled copy still works. */ }
  if(dialog('dailyList').open)listDailyDates();
 }).catch(()=>{ /* Keep the last valid cached or bundled calendar. */ });
-let daily:DailySession|undefined,mode:'solo'|'daily'|'challenge'|'practice'|'replay'='solo';
+let daily:DailySession|undefined,mode:'solo'|'daily'|'challenge'|'practice'|'replay'|'rush'='solo';
+let rush:RushState|undefined;
+let rushSettings:RushSettings={duration:3,pace:'steady'};
+function rushClock(seconds:number){return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`}
+function rushDisplay(now=Date.now()){
+ if(!rush)return;
+ el('rushStats').hidden=false;
+ el('rushTime').textContent=rushClock(rush.phase==='countdown'?rush.settings.duration*60:rushRemaining(rush.runDeadline,now));
+ el('rushSolved').textContent=String(rush.solved);
+ el('rushPoints').textContent=String(rush.points);
+ el('rushMapTimeWrap').hidden=rush.mapDeadline===undefined;
+ if(rush.mapDeadline!==undefined)el('rushMapTime').textContent=rushClock(rushRemaining(rush.mapDeadline,now));
+ button('rushSkip').hidden=rush.phase!=='playing';
+ if(rush.phase==='countdown')el('feedback').textContent=`Ready? ${rushRemaining(rush.countdownUntil,now)}`;
+}
+function rushFinished(){
+ if(!rush)return;
+ const best=saveRushBest(readRushBests(localStorage.getItem(rushKey)),rush);
+ localStorage.setItem(rushKey,JSON.stringify(best));
+ el('rushSummary').textContent=`${rush.points} points · ${rush.solved} maps solved · ${rush.perfect} perfect routes · ${rush.skipped} skipped or timed out`;
+ el('rushRecord').textContent=`Best for ${rush.settings.duration} min · ${rush.settings.pace}: ${best[rushBestKey(rush.settings)]} points`;
+ el('rushOutcome').textContent=rush.endReason==='pool'?'Pool complete!':'Time’s up!';
+ if(!dialog('rushResult').open)dialog('rushResult').showModal();
+}
+function rushAdvance(action:RushAction,now=Date.now()){
+ if(!rush)return;
+ const prior=rush;rush=advanceRush(rush,action,now);
+ if(rush.phase==='done'){if(prior.phase!=='done')rushFinished();rushDisplay(now);return}
+ map=rushBoard(rush);route=rush.route;
+ if(prior.index!==rush.index||prior.phase!==rush.phase)start();else render(rush.feedback);
+ rushDisplay(now);
+}
+function rushTick(){
+ if(!rush||rush.phase==='done')return;
+ const now=Date.now(),before=rush;
+ rush=reconcileRush(rush,now);
+ if(rush.phase==='done'){rushFinished();rushDisplay(now);return}
+ map=rushBoard(rush);route=rush.route;
+ if(before.index!==rush.index||before.phase!==rush.phase)start();
+ rushDisplay(now);
+}
+setInterval(rushTick,150);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)rushTick()});
+window.addEventListener('focus',rushTick);
 let practice:Practice|undefined,replayRoute:Route|undefined,replayStep=0,compareRoutes:Route[]=[];
 let replayOptions:Route[]=[];
 let replayReturn:{mode:'solo'|'daily'|'challenge';map:MapData;route:Route}|undefined;
@@ -97,12 +141,13 @@ const openingQuestions:Record<string,string>={
 };
 function start() {
   stopFinish();
-  if(mode==='solo'){map=boards[campaign.index];route=campaign.route}else if(mode==='daily'&&daily){map=roundMap(daily,daily.phase==='second'||daily.phase==='done'?2:1);route=daily.route}else if(mode==='challenge')route=newRoute(map.depot);
+  if(mode==='solo'){map=boards[campaign.index];route=campaign.route}else if(mode==='daily'&&daily){map=roundMap(daily,daily.phase==='second'||daily.phase==='done'?2:1);route=daily.route}else if(mode==='rush'&&rush){map=rushBoard(rush);route=rush.route}else if(mode==='challenge')route=newRoute(map.depot);
   if(lastBoard!==map.id+map.revision){zoom=1;panning=false;lastBoard=map.id+map.revision}
   el('home').hidden = true;
   el('game').hidden = false;
   el('practiceTools').hidden=mode!=='practice';
-  el('level').textContent=mode==='daily'?`Daily Detour · ${daily?.date} · Round ${daily?.phase==='second'||daily?.phase==='done'?2:1}`:mode==='solo'?`Level ${campaign.index+1} of 100`:mode==='practice'?'Practice':mode==='replay'?'Replay':challenge?`Beat My Detour · Beat ${challenge.targetScore} streets`:'';
+  el('level').textContent=mode==='daily'?`Daily Detour · ${daily?.date} · Round ${daily?.phase==='second'||daily?.phase==='done'?2:1}`:mode==='rush'&&rush?`Detour Rush · Map ${rush.index+1} of ${rush.order.length}`:mode==='solo'?`Level ${campaign.index+1} of 100`:mode==='practice'?'Practice':mode==='replay'?'Replay':challenge?`Beat My Detour · Beat ${challenge.targetScore} streets`:'';
+  el('rushStats').hidden=mode!=='rush';button('rushSkip').hidden=mode!=='rush'||rush?.phase!=='playing';
   board.dataset.board = map.id;
   board.dataset.revision = map.revision;
   el('viewControls').hidden=map.columns<=4&&map.rows<=4;
@@ -133,13 +178,14 @@ function render(error = '') {
   const held = state.picked.includes(pickup);
   el('streets').textContent = String(streetCount(route));
   el('houses').textContent = state.delivered.length + ' / ' + map.houses.length;
-  button('undo').disabled = button('reset').disabled = finishing||mode==='replay'||route.length <= (mode==='practice'?(practice?.prefix.length??1):1);
-  button('submit').disabled = finishing||mode==='replay'||blocked||!state.complete;
+  const rushLocked=mode==='rush'&&rush?.phase!=='playing';
+  button('undo').disabled = button('reset').disabled = finishing||mode==='replay'||rushLocked||route.length <= (mode==='practice'?(practice?.prefix.length??1):1);
+  button('submit').disabled = finishing||mode==='replay'||rushLocked||blocked||!state.complete;
   button('hint').hidden = mode!=='solo'&&mode!=='practice';
   const help = el('feedback');
   help.classList.toggle('bad', !!error);
   help.textContent =
-    (blocked?hintMessage:error || hintMessage) ||
+    (mode==='rush'&&rush?.phase==='countdown'?`Ready? ${rushRemaining(rush.countdownUntil,Date.now())}`:mode==='rush'&&rush?.phase==='ack'?rush.feedback:blocked?hintMessage:error || hintMessage) ||
     (state.complete
       ? 'All delivered! Submit your route.'
       : state.delivered.length === map.houses.length
@@ -231,21 +277,21 @@ function render(error = '') {
       (delivered || i === recipient ? `<span class="mark">${delivered ? '✓' : 'A'}</span>` : '');
   });
 }
-function move(i:number){if(finishing||mode==='replay'||blocked||(mode==='practice'&&practice?.total!==undefined)||mode==='daily'&&daily?.phase!=='first'&&daily?.phase!=='second')return;const reason=rejection(map,route,i);if(!reason){if(mode==='solo')solo({move:i});else if(mode==='daily')dailyAction({move:i});else if(mode==='practice'&&practice){practice=practiceMove(practice,{move:i});route=practice.route}else route=[...route,i];clearHint();render();if(route.length>1)analyze(false)}else render(reason)}
-function undo(){if(finishing||mode==='replay')return;if(mode==='solo')solo('undo');else if(mode==='daily')dailyAction('undo');else if(mode==='practice'&&practice){practice=practiceMove(practice,'undo');route=practice.route}else route=undoRoute(route);clearHint();render();if(route.length>1)analyze(false)}
+function move(i:number){if(finishing||mode==='replay'||blocked||(mode==='practice'&&practice?.total!==undefined)||mode==='daily'&&daily?.phase!=='first'&&daily?.phase!=='second')return;if(mode==='rush'){rushAdvance({move:i});return}const reason=rejection(map,route,i);if(!reason){if(mode==='solo')solo({move:i});else if(mode==='daily')dailyAction({move:i});else if(mode==='practice'&&practice){practice=practiceMove(practice,{move:i});route=practice.route}else route=[...route,i];clearHint();render();if(route.length>1)analyze(false)}else render(reason)}
+function undo(){if(finishing||mode==='replay')return;if(mode==='rush'){rushAdvance('undo');return}if(mode==='solo')solo('undo');else if(mode==='daily')dailyAction('undo');else if(mode==='practice'&&practice){practice=practiceMove(practice,'undo');route=practice.route}else route=undoRoute(route);clearHint();render();if(route.length>1)analyze(false)}
 button('undo').onclick=undo;
-button('reset').onclick=()=>{if(finishing||mode==='replay')return;if(mode==='solo')solo('reset');else if(mode==='daily')dailyAction('reset');else if(mode==='practice'&&practice){practice=practiceMove(practice,'reset');route=practice.route}else route=newRoute(map.depot);clearHint();render()};
-button('play').onclick=()=>{clearHint();mode='solo';solo('continue');start()};
-function listLevels(){const root=el('chapterList');root.replaceChildren();const needs=el<HTMLInputElement>('needsMedal').checked;for(const chapter of chapterProgress(campaign.best,true)){const visible=chapter.levels.filter(level=>!needs||level.needsMedal);if(!visible.length)continue;const sec=document.createElement('section');const title=document.createElement('h3');title.textContent=`${chapter.icon} ${chapter.name} · ${chapter.completed}/${chapter.levels.length} complete · ${chapter.medals} medals`;sec.append(title);const row=document.createElement('div');for(const level of visible){const b=document.createElement('button');const preview=level.index>campaign.best.length;b.textContent=`${level.perfect?'🏅':level.completed?'✓':preview?'◇':'▶'} ${level.index+1}`;b.setAttribute('aria-label',`Level ${level.index+1}, ${level.perfect?'perfect':level.completed?'completed':preview?'practice':'available'}`);b.onclick=()=>{clearHint();mode='solo';practice=undefined;solo({open:level.index});dialog('levels').close();replayTools.hidden=true;start()};row.append(b)}sec.append(row);root.append(sec)}if(!root.children.length)root.textContent='No completed levels need a medal yet.'}
+button('reset').onclick=()=>{if(finishing||mode==='replay')return;if(mode==='rush'){rushAdvance('reset');return}if(mode==='solo')solo('reset');else if(mode==='daily')dailyAction('reset');else if(mode==='practice'&&practice){practice=practiceMove(practice,'reset');route=practice.route}else route=newRoute(map.depot);clearHint();render()};
+button('play').onclick=()=>{rush=undefined;clearHint();mode='solo';solo('continue');start()};
+function listLevels(){const root=el('chapterList');root.replaceChildren();const needs=el<HTMLInputElement>('needsMedal').checked;for(const chapter of chapterProgress(campaign.best,true)){const visible=chapter.levels.filter(level=>!needs||level.needsMedal);if(!visible.length)continue;const sec=document.createElement('section');const title=document.createElement('h3');title.textContent=`${chapter.icon} ${chapter.name} · ${chapter.completed}/${chapter.levels.length} complete · ${chapter.medals} medals`;sec.append(title);const row=document.createElement('div');for(const level of visible){const b=document.createElement('button');const preview=level.index>campaign.best.length;b.textContent=`${level.perfect?'🏅':level.completed?'✓':preview?'◇':'▶'} ${level.index+1}`;b.setAttribute('aria-label',`Level ${level.index+1}, ${level.perfect?'perfect':level.completed?'completed':preview?'practice':'available'}`);b.onclick=()=>{rush=undefined;clearHint();mode='solo';practice=undefined;solo({open:level.index});dialog('levels').close();replayTools.hidden=true;start()};row.append(b)}sec.append(row);root.append(sec)}if(!root.children.length)root.textContent='No completed levels need a medal yet.'}
 function openLevels(){listLevels();if(!dialog('levels').open)dialog('levels').showModal()}
 el<HTMLAnchorElement>('levelsOpen').onclick=(event)=>{event.preventDefault();if(location.pathname!==levelsPath)history.pushState({},'',levelsPath);openLevels()};
 el<HTMLInputElement>('needsMedal').onchange=listLevels;
-button('continue').onclick=()=>{clearHint();mode='solo';practice=undefined;solo('continue');dialog('levels').close();replayTools.hidden=true;start()};
+button('continue').onclick=()=>{rush=undefined;clearHint();mode='solo';practice=undefined;solo('continue');dialog('levels').close();replayTools.hidden=true;start()};
 window.addEventListener('popstate',()=>{if(location.pathname===levelsPath)openLevels();else if(dialog('levels').open)dialog('levels').close()});
 if(location.pathname===levelsPath||location.pathname===levelsPath.slice(0,-1))openLevels();
 function openDailyDate(date:string){
  if(!canOpenDailyDate(date))return;
- clearHint();daily=archive[date]??begin(date);archive[date]=daily;mode='daily';
+ rush=undefined;clearHint();daily=archive[date]??begin(date);archive[date]=daily;mode='daily';
  dialog('dailyList').close();replayTools.hidden=true;store();start();
  if(daily.phase==='done'||daily.phase==='break'||daily.phase==='finished')showDailyResult();
 }
@@ -280,6 +326,13 @@ function listDailyDates(){
  if(dailySource(today)==='offline rotation'){const note=document.createElement('p');note.textContent='Today uses the offline rotation until a newer schedule is available.';root.append(note)}
 }
 button('dailyOpen').onclick=()=>{dailyMonth=localDate().slice(0,7);listDailyDates();dialog('dailyList').showModal()};
+function updateRushBest(){const settings={duration:Number(el<HTMLSelectElement>('rushDuration').value) as RushSettings['duration'],pace:el<HTMLSelectElement>('rushPace').value as RushSettings['pace']};rushSettings=settings;const best=readRushBests(localStorage.getItem(rushKey));el('rushBest').textContent=`Best for these settings: ${best[rushBestKey(settings)]??'—'} points`}
+button('rushOpen').onclick=()=>{updateRushBest();dialog('rushSetup').showModal()};
+el<HTMLSelectElement>('rushDuration').onchange=updateRushBest;el<HTMLSelectElement>('rushPace').onchange=updateRushBest;
+function beginRush(){const now=Date.now();rush=createRush(rushSettings,now,now^Math.floor(Math.random()*0xffffffff));mode='rush';dialog('rushSetup').close();dialog('rushResult').close();clearHint();replayTools.hidden=true;start();rushDisplay(now)}
+button('rushStart').onclick=beginRush;button('rushAgain').onclick=beginRush;
+button('rushChange').onclick=()=>{dialog('rushResult').close();updateRushBest();dialog('rushSetup').showModal()};
+button('rushSkip').onclick=()=>rushAdvance('skip');
 function refreshAtUtcMidnight(){const now=Date.now(),next=Math.floor(now/86400000+1)*86400000;setTimeout(()=>{if(dialog('dailyList').open){dailyMonth=localDate().slice(0,7);listDailyDates()}refreshAtUtcMidnight()},Math.max(50,next-now+50))}
 refreshAtUtcMidnight();
 button('hint').onclick=()=>{if(finishing||mode!=='solo'&&mode!=='practice')return;clearHint();analyze(true)};
@@ -287,7 +340,7 @@ button('copyCode').onclick=async()=>{const field=el<HTMLTextAreaElement>('shareC
 el('entry').querySelector('form')!.onsubmit = (e) => {
   e.preventDefault();
   try {
-    mode='challenge';challenge = openChallenge(el<HTMLTextAreaElement>('code').value);
+    rush=undefined;mode='challenge';challenge = openChallenge(el<HTMLTextAreaElement>('code').value);
     map = challenge.map;
     dialog('entry').close();
     start();
@@ -302,7 +355,7 @@ function launchReplay(options:Route[],practise:boolean,comparison=false){if(!opt
 function showReplay(){if(!replayRoute)return;clearTimeout(replayTimer);const entering=mode!=='replay';mode='replay';route=replayRoute.slice(0,replayStep+1);if(entering)start();else render();el('replayStatus').textContent=`${compareRoutes.length?(replayRoute===compareRoutes[0]?'Previous Best':'New Best'):(replayOptions.length>1?'One of the shortest routes':'Shortest route')} · Step ${replayStep}/${replayRoute.length-1} · ${inspect(map,route)!.delivered.length}/${map.houses.length} houses`;replayTools.hidden=false;button('switchRoute').hidden=replayOptions.length<2;button('switchRoute').textContent=compareRoutes.length?(replayRoute===compareRoutes[0]?'New Best':'Previous Best'):'Another Best Route';button('practice').hidden=!replayPractice;button('playPause').textContent=replayStep===replayRoute.length-1?'Watch Again':replayPlaying?'Pause':'Play';if(replayPlaying&&replayStep<replayRoute.length-1)replayTimer=window.setTimeout(()=>{replayStep++;showReplay()},replayStep?480:850)}
 function showDailyResult(){if(!daily)return;el('resultExtra').replaceChildren();el('outcome').textContent=daily.phase==='break'?'Round 1 complete':'Daily Detour complete';el('score').textContent=`Round 1: ${daily.scores[0]} streets · Shortest: ${roundMap(daily,1).shortest}`;el('target').textContent=daily.phase==='done'?`Round 2: ${daily.scores[1]} streets · Shortest: ${roundMap(daily,2).shortest}`:daily.phase==='break'?`A street from your route will close in both directions.`:'';button('again').hidden=true;for(const round of (daily.phase==='done'?[1,2]:[1]) as (1|2)[]){addResultAction(`Show Best Route · Round ${round}`,()=>{const selected=roundMap(daily!,round);map=selected;launchReplay([...selected.examples],false)})}if(daily.phase==='break'){const edge=choose(roundMap(daily,1) as DailyMap,daily.route);if(edge){el('target').textContent=`Street ${edge} from your route closes in both directions. Find another way.`;addResultAction('Play the Detour',()=>{dialog('result').close();dailyAction('detour');start()})}else addResultAction('Finish Daily Detour',()=>{dialog('result').close();dailyAction('finish');showDailyResult()})}else if(daily.phase==='done'&&daily.closure){addResultAction('Challenge a Friend',()=>{el<HTMLTextAreaElement>('shareCode').value=generateChallengeCode(roundMap(daily!,2),daily!.closure!,daily!.scores[1],daily!.route);el('copyStatus').textContent='';dialog('share').showModal()})}dialog('result').showModal()}
 function resultActions(){el('resultExtra').replaceChildren();button('again').hidden=mode==='practice';if(mode==='solo'){if(campaign.index<99)addResultAction('Next Level',()=>{dialog('result').close();clearHint();solo('next');start()});addResultAction('Show Best Route',()=>launchReplay([...map.examples],true));if(campaign.improvement){const {previous,route:old}=campaign.improvement;const current=score(map,route)!;const p=document.createElement('p');p.textContent=`Previous best: ${previous} · New best: ${current} · ${previous-current} streets saved`;el('resultExtra').prepend(p);if(old)addResultAction('Compare Routes',()=>launchReplay([old,route],true,true))}}else if(mode==='practice'){addResultAction('Back to Replay',()=>{dialog('result').close();practice=undefined;showReplay()});addResultAction('Try From Start',()=>{dialog('result').close();practice=undefined;replayTools.hidden=true;mode='solo';solo('replay');start()})}}
-button('submit').onclick=()=>{const total=score(map,route);if(total===null||mode==='replay'||finishing)return;clearHint();if(mode==='solo')solo('submit');else if(mode==='daily'){dailyAction('submit');showDailyResult();return}else if(mode==='practice'&&practice){practice=practiceMove(practice,'submit');practiceTools.hidden=true}el('outcome').textContent=total===map.shortest?'Perfect route!':'Deliveries complete!';el('score').textContent=`${total} streets · Shortest: ${map.shortest}`;el('target').textContent=mode==='solo'?`Personal best: ${campaign.best[campaign.index]}${campaign.best[campaign.index]===map.shortest?' · 🏅 Perfect Route Medal':''}${campaign.improvement?` · ${campaign.improvement.previous-total} streets saved`:''}`:mode==='practice'?'Practice only · progress unchanged':challenge?`Target to beat: ${challenge.targetScore}`:'';resultActions();if(mode==='solo')animateFinish(route,()=>dialog('result').showModal());else dialog('result').showModal()};
+button('submit').onclick=()=>{if(mode==='rush'){rushAdvance('submit');return}const total=score(map,route);if(total===null||mode==='replay'||finishing)return;clearHint();if(mode==='solo')solo('submit');else if(mode==='daily'){dailyAction('submit');showDailyResult();return}else if(mode==='practice'&&practice){practice=practiceMove(practice,'submit');practiceTools.hidden=true}el('outcome').textContent=total===map.shortest?'Perfect route!':'Deliveries complete!';el('score').textContent=`${total} streets · Shortest: ${map.shortest}`;el('target').textContent=mode==='solo'?`Personal best: ${campaign.best[campaign.index]}${campaign.best[campaign.index]===map.shortest?' · 🏅 Perfect Route Medal':''}${campaign.improvement?` · ${campaign.improvement.previous-total} streets saved`:''}`:mode==='practice'?'Practice only · progress unchanged':challenge?`Target to beat: ${challenge.targetScore}`:'';resultActions();if(mode==='solo')animateFinish(route,()=>dialog('result').showModal());else dialog('result').showModal()};
 button('again').onclick=()=>{dialog('result').close();if(mode==='solo')solo('replay');else route=newRoute(map.depot);clearHint();start()};
 const replayTools=document.createElement('div');replayTools.id='replayTools';replayTools.hidden=true;replayTools.innerHTML='<span id="replayStatus"></span><button id="playPause">Pause</button><button id="previousStep">Previous Step</button><button id="nextStep">Next Step</button><button id="switchRoute">Another Route</button><button id="practice">Try a Different Turn</button><button id="exitReplay">Exit Replay</button>';el('boardArea').after(replayTools);
 const practiceTools=document.createElement('div');practiceTools.id='practiceTools';practiceTools.hidden=true;practiceTools.innerHTML='<span>Practice · Progress unchanged</span><button id="practiceBack">Back to Replay</button><button id="practiceStart">Try From Start</button>';replayTools.after(practiceTools);
@@ -335,7 +388,7 @@ let drag:
 let panDrag:{id:number;x:number;y:number;left:number;top:number}|undefined;
 board.onpointerdown = (e) => {
   if(panning){if(e.pointerType==='mouse'){panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};board.setPointerCapture(e.pointerId)}return}
-  if(mode==='replay')return;
+  if(mode==='replay'||mode==='rush'&&rush?.phase!=='playing')return;
   if (!e.isPrimary) {
     drag?.stroke.stop();
     return;
@@ -353,11 +406,13 @@ board.onpointerdown = (e) => {
   board.setPointerCapture(e.pointerId);
 };
 function trace(e: PointerEvent) {
-  if (!drag || e.pointerId !== drag.id || mode==='replay'||blocked) return;
+  if (!drag || e.pointerId !== drag.id || mode==='replay'||blocked||mode==='rush'&&rush?.phase!=='playing') return;
   const { x, y, pitch, stroke } = drag;
   const { moves, feedback } = stroke.trace((e.clientX - x) / pitch, (e.clientY - y) / pitch);
   if (moves.length || feedback) {
-    for(const move of moves){if(mode==='solo')solo({move});else if(mode==='daily')dailyAction({move});else if(mode==='practice'&&practice){practice=practiceMove(practice,{move});route=practice.route}else route=[...route,move]}
+    const rushIndex=rush?.index;
+    for(const move of moves){if(mode==='rush'&&rush?.index!==rushIndex)break;if(mode==='solo')solo({move});else if(mode==='daily')dailyAction({move});else if(mode==='rush')rushAdvance({move});else if(mode==='practice'&&practice){practice=practiceMove(practice,{move});route=practice.route}else route=[...route,move]}
+    if(mode==='rush'&&rush?.index!==rushIndex){drag=undefined;return}
     if(moves.length)clearHint();
     render(feedback);
     if(moves.length&&route.length>1)analyze(false);

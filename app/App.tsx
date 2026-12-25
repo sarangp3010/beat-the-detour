@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import Storage from '@react-native-async-storage/async-storage';
 import { Button, Metric, s, RouteControls, useBoardLayout } from './src/PlayUI';
 import { Daily } from './src/DailyView';
+import { Rush } from './src/RushView';
 import { ChapterMap, Medal } from './src/ChapterMap';
 import { hasMedal } from './src/chapters';
 import { C } from './src/Board';
@@ -37,6 +38,7 @@ function Game({ initial }: { initial: Session }) {
   const first = index === 0;
   const { size, compact } = useBoardLayout(map);
   const [daily, setDaily] = useState(false);
+  const [rush, setRush] = useState(false);
   if (finish.pending && screen === 'result')
     return (
       <View style={{ flex: 1, paddingHorizontal: 16 }}>
@@ -44,6 +46,7 @@ function Game({ initial }: { initial: Session }) {
       </View>
     );
   if (daily) return <Daily campaign={() => setDaily(false)} />;
+  if (rush) return <Rush exit={() => setRush(false)} />;
   
   function list() {
     setPanning(false);
@@ -62,13 +65,13 @@ function Game({ initial }: { initial: Session }) {
         <View style={[s.row, large && { flexWrap: 'wrap', justifyContent: 'space-between' }]}>
           {!large && <Text style={[s.kicker, { flex: 1 }]}>CAMPAIGN</Text>}
           {screen !== 'replay' && screen !== 'compare' && (
-            <Button
-              label="Daily Detour"
-              onPress={() => {
-                setPanning(false);
-                setDaily(true);
-              }}
-            />
+            <>
+              <Button
+                label="Daily Detour"
+                onPress={() => { setPanning(false); setDaily(true); }}
+              />
+              <Button label="Detour Rush" onPress={() => { setPanning(false); setRush(true); }} />
+            </>
           )}
           {(screen === 'map' || screen === 'result') && <Button label="Levels" onPress={list} />}
           {screen === 'list' && <Button label="Back" onPress={() => send('back')} />}

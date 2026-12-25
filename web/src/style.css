@@ -637,6 +637,15 @@ textarea {
 #dailyChoices>button{background:#fffef7;border:2px solid var(--edge);text-align:left;justify-content:flex-start}
 #dailyChoices>.daily-today{background:var(--teal);color:white;border-color:var(--teal);font-weight:950}
 .daily-month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}
+.rush-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.rush-stats span{border-radius:12px;background:#e6edda;padding:8px 12px;font-size:15px;font-weight:800}
+.rush-stats b{display:block;font:600 25px var(--title)}
+#rushSetup label{display:block;margin:14px 0;font-weight:850}
+#rushSetup select{display:block;width:100%;min-height:48px;margin-top:6px;border:2px solid var(--edge);border-radius:12px;background:var(--paper);font:inherit;padding:7px}
+#rushResult{max-width:430px}
+#rushResult button{margin:5px}
+@media(max-width:740px){nav{overflow-x:auto;justify-content:flex-start;white-space:nowrap}nav button,nav a{flex:0 0 auto}#rushSkip{order:3}}
+@media(max-width:355px){body:has(#game:not([hidden])) #rushOpen{font-size:0}body:has(#game:not([hidden])) #rushOpen::after{content:'Rush';font-size:13px}}
 .daily-month-nav button{background:#eff3e5;border:1px solid var(--edge);font-size:15px;padding:8px 10px}
 .daily-month-nav strong{font:600 22px var(--title)}
 .daily-legend{font-size:14px;margin:0}
