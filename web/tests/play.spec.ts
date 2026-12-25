@@ -48,12 +48,16 @@ test('keyboard-only perimeter, undo and longer score', async ({ page }) => {
   await page.locator('#play').focus();
   const key = (name: string) => page.keyboard.press(name);
   await key('Enter');
+  await page.locator('[data-node="15"]').focus();
+  await key('Enter');
+  await expect(page.locator('#streets')).toHaveText('0');
+  await expect(page.locator('#submit')).toBeDisabled();
   await key('ArrowUp');
   await key('Backspace');
   for (const direction of ['Left', 'Up', 'Right', 'Down'])
     for (let step = 0; step < 3; step++) await key('Arrow' + direction);
   await expect(page.locator('#streets')).toHaveText('12');
-  await page.locator('#submit').focus();
+  await page.locator('[data-node="15"]').focus();
   await key('Enter');
   await expect(page.locator('#outcome')).toHaveText('Perfect route!');
   await page.locator('#again').click();

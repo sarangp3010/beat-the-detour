@@ -187,7 +187,7 @@ function render(error = '') {
   help.textContent =
     (mode==='rush'&&rush?.phase==='countdown'?`Ready? ${rushRemaining(rush.countdownUntil,Date.now())}`:mode==='rush'&&rush?.phase==='ack'?rush.feedback:blocked?hintMessage:error || hintMessage) ||
     (state.complete
-      ? 'All delivered! Submit your route.'
+      ? 'All delivered! Press Enter or select Submit Route.'
       : state.delivered.length === map.houses.length
         ? 'All delivered! Return to the teal depot.'
         : pickup !== undefined && !held
@@ -365,6 +365,15 @@ button('playPause').onclick=()=>{if(replayStep===replayRoute!.length-1){replaySt
 document.addEventListener('keydown', (e) => {
   if (el('game').hidden || mode==='replay' || document.querySelector('dialog[open]') || e.metaKey || e.altKey || e.ctrlKey)
     return;
+  if (e.key === 'Enter') {
+    const target = e.target;
+    // Keep native Enter behavior on other controls; the map's focused dots
+    // use Enter as a shortcut for the enabled Submit Route action.
+    if (target instanceof HTMLElement && target.closest('button,a,input,select,textarea,[contenteditable="true"]') && !target.closest('#board')) return;
+    e.preventDefault();
+    if (!button('submit').disabled) button('submit').click();
+    return;
+  }
   const moves: Record<string, number> = {
     ArrowUp: -map.columns,
     ArrowDown: map.columns,

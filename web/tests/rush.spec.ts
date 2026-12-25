@@ -14,8 +14,12 @@ test('Rush solves, skips, times out, advances automatically, and saves its recor
   await page.clock.runFor(3000);
   const firstId = await page.locator('#board').getAttribute('data-board');
   const first = rushBoardById(firstId!)!;
+  await page.locator(`[data-node="${first.depot}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#streets')).toHaveText('0');
   for (const node of first.examples[0].slice(1)) await page.locator(`[data-node="${node}"]`).click();
-  await page.locator('#submit').click();
+  await page.locator(`[data-node="${first.depot}"]`).focus();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#feedback')).toContainText('Perfect route!');
   await expect(page.locator('#rushPoints')).toHaveText('2');
   await page.clock.runFor(900);
