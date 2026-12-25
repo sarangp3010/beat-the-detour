@@ -326,9 +326,9 @@ function listDailyDates(){
  if(dailySource(today)==='offline rotation'){const note=document.createElement('p');note.textContent='Today uses the offline rotation until a newer schedule is available.';root.append(note)}
 }
 button('dailyOpen').onclick=()=>{dailyMonth=localDate().slice(0,7);listDailyDates();dialog('dailyList').showModal()};
-function updateRushBest(){const settings={duration:Number(el<HTMLSelectElement>('rushDuration').value) as RushSettings['duration'],pace:el<HTMLSelectElement>('rushPace').value as RushSettings['pace']};rushSettings=settings;const best=readRushBests(localStorage.getItem(rushKey));el('rushBest').textContent=`Best for these settings: ${best[rushBestKey(settings)]??'—'} points`}
+function updateRushBest(){const settings={duration:Number(document.querySelector<HTMLInputElement>('input[name="rushDuration"]:checked')!.value) as RushSettings['duration'],pace:document.querySelector<HTMLInputElement>('input[name="rushPace"]:checked')!.value as RushSettings['pace']};rushSettings=settings;const best=readRushBests(localStorage.getItem(rushKey));el('rushBest').textContent=`Best for these settings: ${best[rushBestKey(settings)]??'—'} points`}
 button('rushOpen').onclick=()=>{updateRushBest();dialog('rushSetup').showModal()};
-el<HTMLSelectElement>('rushDuration').onchange=updateRushBest;el<HTMLSelectElement>('rushPace').onchange=updateRushBest;
+for(const option of document.querySelectorAll<HTMLInputElement>('#rushSetup input[type="radio"]')) option.onchange=updateRushBest;
 function beginRush(){const now=Date.now();rush=createRush(rushSettings,now,now^Math.floor(Math.random()*0xffffffff));mode='rush';dialog('rushSetup').close();dialog('rushResult').close();clearHint();replayTools.hidden=true;start();rushDisplay(now)}
 button('rushStart').onclick=beginRush;button('rushAgain').onclick=beginRush;
 button('rushChange').onclick=()=>{dialog('rushResult').close();updateRushBest();dialog('rushSetup').showModal()};

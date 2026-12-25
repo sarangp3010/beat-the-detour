@@ -5,10 +5,10 @@ test('Rush solves, skips, times out, advances automatically, and saves its recor
   await page.clock.pauseAt(new Date('2026-12-25T12:00:00Z'));
   await page.goto('/');
   await page.locator('#rushOpen').click();
-  await expect(page.locator('#rushDuration')).toHaveValue('3');
-  await expect(page.locator('#rushPace')).toHaveValue('steady');
-  await page.locator('#rushDuration').selectOption('1');
-  await page.locator('#rushPace').selectOption('sprint');
+  await expect(page.locator('input[name="rushDuration"]:checked')).toHaveValue('3');
+  await expect(page.locator('input[name="rushPace"]:checked')).toHaveValue('steady');
+  await page.getByRole('radio', { name: '1 minute' }).check();
+  await page.getByRole('radio', { name: /Sprint/ }).check();
   await page.locator('#rushStart').click();
   await expect(page.locator('#feedback')).toContainText('Ready?');
   await page.clock.runFor(3000);
@@ -38,8 +38,8 @@ test('Rush solves, skips, times out, advances automatically, and saves its recor
   await expect(page.locator('#rushBest')).toContainText('2 points');
   await page.reload();
   await page.locator('#rushOpen').click();
-  await page.locator('#rushDuration').selectOption('1');
-  await page.locator('#rushPace').selectOption('sprint');
+  await page.getByRole('radio', { name: '1 minute' }).check();
+  await page.getByRole('radio', { name: /Sprint/ }).check();
   await expect(page.locator('#rushBest')).toContainText('2 points');
 });
 
@@ -63,4 +63,28 @@ test('Rush keyboard move, Undo, and Reset use the shared route controls', async 
   await page.locator(`[data-node="${first}"]`).click();
   await page.locator('#reset').click();
   await expect(page.locator('#streets')).toHaveText('0');
+});
+
+test('Rush settings stay usable with keyboard and on a small portrait screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  await page.locator('#rushOpen').click();
+  await expect(page.getByRole('dialog', { name: 'Detour Rush' })).toBeVisible();
+  await page.locator('input[name="rushDuration"][value="3"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('input[name="rushDuration"]:checked')).toHaveValue('5');
+  await page.locator('input[name="rushPace"][value="steady"]').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('input[name="rushPace"]:checked')).toHaveValue('fast');
+  await expect(page.locator('#rushBest')).toContainText('Best for these settings');
+  const layout = await page.locator('#rushSetup').evaluate((dialog) => {
+    const cards = [...dialog.querySelectorAll<HTMLElement>('.rush-option')];
+    return {
+      fitsScreen: dialog.getBoundingClientRect().width <= innerWidth,
+      targetsLargeEnough: cards.every((card) => card.getBoundingClientRect().height >= 44),
+    };
+  });
+  expect(layout).toEqual({ fitsScreen: true, targetsLargeEnough: true });
+  await page.locator('#rushStart').click();
+  await expect(page.locator('#rushSetup')).not.toBeVisible();
 });

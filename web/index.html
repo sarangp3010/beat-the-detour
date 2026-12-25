@@ -73,7 +73,29 @@
     </main>
     <dialog id="levels" aria-labelledby="levelsTitle"><button class="close" aria-label="Close">×</button><h2 id="levelsTitle">Campaign levels</h2><p>All 100 levels are open. ◇ marks a practice level ahead of your campaign; practice does not change your saved progress.</p><button id="continue">Continue</button><label class="filter"><input id="needsMedal" type="checkbox" /> Completed levels needing a medal</label><div id="chapterList"></div></dialog>
     <dialog id="dailyList" aria-labelledby="dailyTitle"><button class="close" aria-label="Close">×</button><h2 id="dailyTitle">Daily Detour</h2><p>New maps unlock at 00:00 UTC. Choose today or a past date; unfinished routes stay here.</p><div id="dailyChoices"></div></dialog>
-    <dialog id="rushSetup" aria-labelledby="rushTitle"><button class="close" aria-label="Close">×</button><h2 id="rushTitle">Detour Rush</h2><p>Solve maps back to back. Submit each route yourself. A solve earns 1 point; a shortest route earns 1 bonus point.</p><label>Run length <select id="rushDuration"><option value="1">1 minute</option><option value="3" selected>3 minutes</option><option value="5">5 minutes</option></select></label><label>Pace <select id="rushPace"><option value="steady" selected>Steady · overall clock only</option><option value="fast">Fast · 45 seconds per map</option><option value="sprint">Sprint · 25 seconds per map</option></select></label><p id="rushBest"></p><button class="primary" id="rushStart">Start Rush</button></dialog>
+    <dialog id="rushSetup" aria-labelledby="rushTitle">
+      <button class="close" aria-label="Close">×</button>
+      <h2 id="rushTitle">Detour Rush</h2>
+      <p class="rush-intro">Solve maps back to back. Submit each route yourself. A solve earns 1 point; a shortest route earns 1 bonus point.</p>
+      <fieldset class="rush-choices" id="rushDuration">
+        <legend>Run length</legend>
+        <div class="rush-duration-options">
+          <label class="rush-option"><input type="radio" name="rushDuration" value="1" /><span>1 minute</span></label>
+          <label class="rush-option"><input type="radio" name="rushDuration" value="3" checked /><span>3 minutes</span></label>
+          <label class="rush-option"><input type="radio" name="rushDuration" value="5" /><span>5 minutes</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="rush-choices" id="rushPace">
+        <legend>Pace</legend>
+        <div class="rush-pace-options">
+          <label class="rush-option"><input type="radio" name="rushPace" value="steady" checked /><span><strong>Steady</strong><small>Overall clock only</small></span></label>
+          <label class="rush-option"><input type="radio" name="rushPace" value="fast" /><span><strong>Fast</strong><small>45 seconds per map</small></span></label>
+          <label class="rush-option"><input type="radio" name="rushPace" value="sprint" /><span><strong>Sprint</strong><small>25 seconds per map</small></span></label>
+        </div>
+      </fieldset>
+      <p id="rushBest" aria-live="polite"></p>
+      <button class="primary" id="rushStart">Start Rush</button>
+    </dialog>
     <dialog id="rushResult" aria-labelledby="rushOutcome"><h2 id="rushOutcome">Rush complete!</h2><p id="rushSummary"></p><p id="rushRecord"></p><button class="primary" id="rushAgain">Play Again</button><button id="rushChange">Change Settings</button><a href="./">Back to home</a></dialog>
     <dialog id="guide" aria-labelledby="guideTitle">
       <button class="close" aria-label="Close">×</button>
